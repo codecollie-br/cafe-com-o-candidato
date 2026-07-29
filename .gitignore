@@ -1,0 +1,27 @@
+# Segredos — NUNCA commitar
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Node (futuro frontend Next.js)
+node_modules/
+.next/
+dist/
+build/
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Logs
+*.log

@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>☕ Café com o Candidato — Converse com uma simulação por IA dos presidenciáveis</title>
+<meta name="description" content="Plataforma open source: escolha um presidenciável e converse com uma simulação por IA baseada exclusivamente em declarações públicas, com fontes citadas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --verde:#009739; --verde-vivo:#00c26e; --amarelo:#FFDF00; --azul:#002776;
+  --azul-medio:#0b3fa0; --azul-claro:#3d6bff; --branco:#ffffff;
+  --bg-1:#00112b; --bg-2:#002776; --bg-3:#003a20;
+  --glass:rgba(255,255,255,.07); --glass-2:rgba(255,255,255,.11);
+  --stroke:rgba(255,255,255,.16); --stroke-2:rgba(255,255,255,.3);
+  --txt:#f2f6ff; --txt-dim:rgba(226,236,255,.72);
+  --radius:22px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Inter',system-ui,sans-serif;color:var(--txt);
+  background:linear-gradient(160deg,var(--bg-1) 0%,var(--bg-2) 55%,var(--bg-3) 120%);
+  min-height:100vh;overflow-x:hidden;cursor:default;
+}
+h1,h2,h3,.logo{font-family:'Sora',sans-serif}
+::selection{background:var(--amarelo);color:var(--azul)}
+
+/* ===== fundo vivo ===== */
+#particles{position:fixed;inset:0;z-index:0;pointer-events:none}
+.blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.5;z-index:0;pointer-events:none;will-change:transform;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.blob.b1{width:46vw;height:46vw;background:radial-gradient(circle,#00c26e 0%,transparent 70%);top:-12vw;left:-10vw;animation:derive 26s ease-in-out infinite alternate}
+.blob.b2{width:40vw;height:40vw;background:radial-gradient(circle,#3d6bff 0%,transparent 70%);bottom:-8vw;right:-8vw;animation:derive 32s ease-in-out infinite alternate-reverse}
+.blob.b3{width:26vw;height:26vw;background:radial-gradient(circle,#FFDF00 0%,transparent 72%);top:38%;left:58%;opacity:.28;animation:derive 22s ease-in-out infinite alternate}
+@keyframes derive{from{transform:translate(0,0) scale(1)}to{transform:translate(4vw,-3vw) scale(1.12)}}
+#cursorGlow{position:fixed;width:420px;height:420px;border-radius:50%;pointer-events:none;z-index:1;
+  background:radial-gradient(circle,rgba(255,223,0,.14) 0%,rgba(0,194,110,.10) 40%,transparent 70%);
+  transform:translate(-50%,-50%);transition:opacity .3s;mix-blend-mode:screen}
+
+/* ===== glass base ===== */
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid var(--stroke);border-radius:var(--radius);box-shadow:0 12px 40px rgba(0,10,40,.35), inset 0 1px 0 rgba(255,255,255,.12)}
+.section{position:relative;z-index:2;max-width:1200px;margin:0 auto;padding:90px 24px;scroll-margin-top:96px}
+.reveal{opacity:0;transform:translateY(34px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+.reveal.on{opacity:1;transform:none}
+
+/* ===== header ===== */
+header{position:sticky;top:14px;z-index:50;max-width:1200px;margin:14px auto 0;padding:0 24px}
+.nav{display:flex;align-items:center;gap:18px;padding:12px 20px}
+.logo{font-weight:800;font-size:1.15rem;letter-spacing:-.02em;display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--txt)}
+.logo .cup{font-size:1.5rem;display:inline-block;animation:steam 3.4s ease-in-out infinite}
+@keyframes steam{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-6deg)}}
+.nav nav{margin-left:auto;display:flex;gap:6px;align-items:center}
+.nav a.link{color:var(--txt-dim);text-decoration:none;font-size:.92rem;font-weight:500;padding:9px 14px;border-radius:12px;transition:.25s}
+.nav a.link:hover{color:var(--txt);background:var(--glass-2)}
+.btn-cafe{position:relative;border:none;font:inherit;font-weight:700;color:var(--azul);cursor:pointer;
+  background:linear-gradient(115deg,var(--amarelo),#ffe95c 60%,#ffd000);padding:11px 20px;border-radius:14px;
+  box-shadow:0 6px 22px rgba(255,223,0,.35);transition:transform .2s,box-shadow .25s;will-change:transform}
+.btn-cafe:hover{box-shadow:0 10px 30px rgba(255,223,0,.5)}
+.btn-cafe .tip{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%) scale(.9);opacity:0;pointer-events:none;
+  background:rgba(0,17,43,.92);color:var(--txt);font-size:.78rem;font-weight:500;padding:7px 12px;border-radius:10px;white-space:nowrap;
+  border:1px solid var(--stroke);transition:.25s}
+.btn-cafe:hover .tip{opacity:1;transform:translateX(-50%) scale(1)}
+
+/* ===== faixa de aviso ===== */
+.ribbon{position:relative;z-index:40;max-width:1200px;margin:12px auto 0;padding:0 24px}
+.ribbon .inner{display:flex;gap:10px;align-items:center;font-size:.85rem;color:var(--txt-dim);
+  padding:10px 18px;border-radius:14px;background:rgba(255,223,0,.08);border:1px solid rgba(255,223,0,.25)}
+.ribbon b{color:var(--amarelo)}
+
+/* ===== hero ===== */
+.hero{text-align:center;padding-top:70px}
+.hero h1{font-size:clamp(2.3rem,6vw,4.3rem);font-weight:800;letter-spacing:-.03em;line-height:1.08;will-change:transform}
+.hero h1 .gx{background:linear-gradient(92deg,var(--verde-vivo),var(--amarelo) 55%,var(--azul-claro));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{max-width:640px;margin:22px auto 0;color:var(--txt-dim);font-size:1.12rem;line-height:1.65}
+.hero .cta-row{margin-top:34px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;cursor:pointer;border-radius:16px;padding:14px 26px;transition:transform .2s,background .25s,box-shadow .25s;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.primario{border:none;color:#00220f;background:linear-gradient(120deg,var(--verde-vivo),#4be3a0);box-shadow:0 8px 28px rgba(0,194,110,.35)}
+.btn.primario:hover{transform:translateY(-2px);box-shadow:0 14px 36px rgba(0,194,110,.5)}
+.btn.fantasma{color:var(--txt);background:var(--glass);border:1px solid var(--stroke)}
+.btn.fantasma:hover{background:var(--glass-2);transform:translateY(-2px)}
+.hero .badges{margin-top:40px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;font-size:.82rem}
+.hero .badge{padding:8px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--stroke);color:var(--txt-dim)}
+
+/* ===== cards de candidatos ===== */
+.sec-title{font-size:clamp(1.6rem,3.4vw,2.3rem);font-weight:700;letter-spacing:-.02em;text-align:center}
+.sec-sub{text-align:center;color:var(--txt-dim);margin:12px auto 0;max-width:560px;line-height:1.6}
+.grid-cand{margin-top:46px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px;perspective:1200px}
+.card-cand{position:relative;padding:26px 22px;text-align:center;cursor:pointer;transform-style:preserve-3d;transition:box-shadow .3s;overflow:hidden}
+.card-cand .glare{position:absolute;inset:0;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.16),transparent 55%);opacity:0;transition:opacity .3s;pointer-events:none}
+.card-cand:hover .glare{opacity:1}
+.card-cand:hover{box-shadow:0 22px 55px rgba(0,10,40,.5), inset 0 1px 0 rgba(255,255,255,.16)}
+.avatar{width:86px;height:86px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;
+  font-family:'Sora';font-weight:800;font-size:1.6rem;color:#00220f;border:3px solid rgba(255,255,255,.35);transform:translateZ(34px)}
+.card-cand h3{margin-top:16px;font-size:1.14rem;transform:translateZ(26px)}
+.card-cand .partido{color:var(--txt-dim);font-size:.86rem;margin-top:4px;transform:translateZ(20px)}
+.card-cand .fict{display:inline-block;margin-top:12px;font-size:.7rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--amarelo);background:rgba(255,223,0,.1);border:1px solid rgba(255,223,0,.3);padding:5px 10px;border-radius:999px;transform:translateZ(18px)}
+.card-cand .ir{margin-top:16px;font-size:.88rem;font-weight:600;color:var(--verde-vivo);opacity:0;transform:translateY(6px) translateZ(24px);transition:.3s}
+.card-cand:hover .ir{opacity:1;transform:translateY(0) translateZ(24px)}
+
+/* ===== modal ===== */
+.overlay{position:fixed;inset:0;z-index:90;background:rgba(0,8,24,.7);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:20px}
+.overlay.aberto{display:flex;animation:fadein .3s}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.modal{max-width:520px;width:100%;padding:34px;text-align:center;animation:pop .35s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes pop{from{transform:scale(.86);opacity:0}to{transform:scale(1);opacity:1}}
+.modal .robo{font-size:2.6rem}
+.modal h3{margin-top:10px;font-size:1.3rem}
+.modal p{margin-top:14px;color:var(--txt-dim);line-height:1.65;font-size:.95rem}
+.modal p b{color:var(--amarelo)}
+.modal .acoes{margin-top:26px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+
+/* ===== área de chat ===== */
+#chatSec{display:none}
+#chatSec.ativo{display:block}
+.chat-wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
+@media(max-width:960px){.chat-wrap{grid-template-columns:1fr}}
+.chat-box{display:flex;flex-direction:column;min-height:620px;max-height:78vh}
+.chat-head{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--stroke)}
+.chat-head .avatar{width:48px;height:48px;font-size:1rem;margin:0;transform:none;border-width:2px}
+.chat-head .who h3{font-size:1.02rem}
+.chat-head .who span{font-size:.8rem;color:var(--txt-dim)}
+.chat-head .voltar{margin-left:auto;font-size:.85rem;color:var(--txt-dim);cursor:pointer;background:none;border:1px solid var(--stroke);border-radius:10px;padding:8px 13px;transition:.25s}
+.chat-head .voltar:hover{background:var(--glass-2);color:var(--txt)}
+.faixa-sim{font-size:.8rem;text-align:center;padding:8px 14px;background:rgba(255,223,0,.09);border-bottom:1px solid rgba(255,223,0,.22);color:var(--txt-dim)}
+.faixa-sim b{color:var(--amarelo)}
+.msgs{flex:1;overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:16px;scrollbar-width:thin;scrollbar-color:var(--stroke) transparent}
+.msg{max-width:82%;padding:14px 17px;border-radius:18px;font-size:.95rem;line-height:1.6;animation:sobe .35s ease}
+@keyframes sobe{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.msg.user{align-self:flex-end;background:linear-gradient(120deg,var(--azul-medio),var(--azul-claro));border-bottom-right-radius:6px}
+.msg.bot{align-self:flex-start;background:var(--glass-2);border:1px solid var(--stroke);border-bottom-left-radius:6px}
+.msg .chip{display:inline-flex;align-items:center;gap:5px;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--amarelo);background:rgba(255,223,0,.1);border:1px solid rgba(255,223,0,.3);padding:3px 9px;border-radius:999px;margin-bottom:9px}
+.msg .fontes{margin-top:12px;padding-top:10px;border-top:1px dashed var(--stroke);font-size:.78rem;color:var(--txt-dim);line-height:1.55}
+.msg .fontes a{color:var(--verde-vivo);text-decoration:none}
+.msg .fontes a:hover{text-decoration:underline}
+.msg .report{margin-top:10px;background:none;border:none;color:var(--txt-dim);font-size:.75rem;cursor:pointer;padding:0;transition:.2s}
+.msg .report:hover{color:#ff7b7b}
+.digitando{align-self:flex-start;display:flex;gap:5px;padding:16px 18px}
+.digitando i{width:8px;height:8px;border-radius:50%;background:var(--txt-dim);animation:pisca 1.2s infinite}
+.digitando i:nth-child(2){animation-delay:.2s}.digitando i:nth-child(3){animation-delay:.4s}
+@keyframes pisca{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+.chat-input{display:flex;gap:10px;padding:16px;border-top:1px solid var(--stroke)}
+.chat-input input{flex:1;font:inherit;font-size:.95rem;color:var(--txt);background:var(--glass);border:1px solid var(--stroke);border-radius:14px;padding:14px 17px;outline:none;transition:.25s}
+.chat-input input:focus{border-color:var(--verde-vivo);box-shadow:0 0 0 3px rgba(0,194,110,.18)}
+.chat-input button{border:none;font:inherit;font-weight:700;color:#00220f;background:linear-gradient(120deg,var(--verde-vivo),#4be3a0);border-radius:14px;padding:0 22px;cursor:pointer;transition:.2s}
+.chat-input button:hover{transform:translateY(-1px)}
+
+/* painel top perguntas */
+.painel-q{padding:22px;position:sticky;top:100px;max-height:78vh;overflow-y:auto;scrollbar-width:thin}
+.painel-q h3{font-size:1rem;display:flex;align-items:center;gap:8px}
+.painel-q .dica{font-size:.78rem;color:var(--txt-dim);margin-top:6px;line-height:1.5}
+.painel-q ol{list-style:none;margin-top:16px;display:flex;flex-direction:column;gap:9px}
+.q-item{display:flex;gap:12px;align-items:center;padding:11px 13px;border-radius:14px;background:var(--glass);border:1px solid var(--stroke);cursor:pointer;transition:transform .2s,background .25s,border-color .25s}
+.q-item:hover{background:var(--glass-2);transform:translateX(5px);border-color:var(--stroke-2)}
+.q-item .rank{flex-shrink:0;width:30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'Sora';font-weight:800;font-size:.82rem;color:#00220f;background:linear-gradient(130deg,var(--verde-vivo),#4be3a0)}
+.q-item:nth-child(1) .rank{background:linear-gradient(130deg,var(--amarelo),#ffe95c);box-shadow:0 0 14px rgba(255,223,0,.4)}
+.q-item:nth-child(2) .rank{background:linear-gradient(130deg,#dfe8ff,#aebfff)}
+.q-item:nth-child(3) .rank{background:linear-gradient(130deg,#ffc27a,#ff9d4d)}
+.q-item .txt{font-size:.85rem;line-height:1.45}
+.q-item .qtd{margin-left:auto;flex-shrink:0;font-size:.7rem;color:var(--txt-dim)}
+
+/* ===== como funciona / ouvidoria ===== */
+.grid-3{margin-top:44px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}
+.feature{padding:28px}
+.feature .ico{font-size:1.9rem}
+.feature h3{margin-top:14px;font-size:1.08rem}
+.feature p{margin-top:10px;color:var(--txt-dim);font-size:.92rem;line-height:1.65}
+.ouv-form{max-width:640px;margin:40px auto 0;padding:32px;display:flex;flex-direction:column;gap:14px}
+.ouv-form label{font-size:.85rem;font-weight:600;color:var(--txt-dim)}
+.ouv-form input,.ouv-form select,.ouv-form textarea{font:inherit;font-size:.93rem;color:var(--txt);background:var(--glass);border:1px solid var(--stroke);border-radius:12px;padding:13px 15px;outline:none;transition:.25s;resize:vertical}
+.ouv-form input:focus,.ouv-form select:focus,.ouv-form textarea:focus{border-color:var(--azul-claro);box-shadow:0 0 0 3px rgba(61,107,255,.2)}
+.ouv-form select option{color:#0a1230}
+
+/* ===== footer / toast ===== */
+footer{position:relative;z-index:2;border-top:1px solid var(--stroke);margin-top:60px;padding:46px 24px;text-align:center;color:var(--txt-dim);font-size:.85rem;line-height:1.8}
+footer .bandeira{font-size:1.2rem;letter-spacing:6px}
+footer b{color:var(--txt)}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(80px);z-index:100;
+  padding:14px 22px;border-radius:14px;font-size:.9rem;background:rgba(0,17,43,.95);border:1px solid var(--stroke-2);transition:transform .4s cubic-bezier(.2,.9,.3,1.2);max-width:90vw}
+#toast.mostra{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<div id="cursorGlow"></div>
+
+<header>
+  <div class="nav glass">
+    <a class="logo" href="#top"><span class="cup">☕</span> Café com o Candidato</a>
+    <nav>
+      <a class="link" href="#como">Como funciona</a>
+      <a class="link" href="quem-falou.html">🔍 Quem falou?</a>
+      <a class="link" href="#ouvidoria">Ouvidoria</a>
+      <button class="btn-cafe" id="btnCafe" type="button">☕ Compre-nos um café
+        <span class="tip">Em breve! Projeto 100% mantido por doações 💚</span>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<div class="ribbon">
+  <div class="inner">⚠️ <span><b>Isto é uma simulação por inteligência artificial</b> baseada em declarações públicas — não representa os candidatos, não tem vínculo com campanhas ou partidos e pode conter erros. Projeto open source, apartidário e sem fins lucrativos.</span></div>
+</div>
+
+<section class="section hero" id="top">
+  <h1 id="heroTitle">Tome um café com a<br><span class="gx">simulação do seu candidato</span></h1>
+  <p class="sub">Escolha um presidenciável e converse com um bot que responde <b>somente com base em declarações públicas documentadas</b> — planos de governo, discursos, entrevistas — sempre com a fonte citada. Com direito aos bordões e ao jeitinho de falar de cada um. 😄</p>
+  <div class="cta-row">
+    <a class="btn primario" href="#candidatos">Escolher candidato →</a>
+    <a class="btn fantasma" href="#como">Entender como funciona</a>
+  </div>
+  <div class="badges">
+    <span class="badge">🔓 100% open source</span>
+    <span class="badge">⚖️ Imparcial por construção</span>
+    <span class="badge">📚 Toda resposta cita fonte</span>
+    <span class="badge">🤖 Simulação, não o candidato real</span>
+  </div>
+</section>
+
+<section class="section reveal" id="candidatos">
+  <h2 class="sec-title">Escolha seu candidato ☕</h2>
+  <p class="sec-sub">A ordem dos cards é <b>aleatória a cada visita</b> — ninguém sai na frente por aqui. <br><small>📋 Pré-candidaturas divulgadas publicamente. A lista será ajustada quando o TSE confirmar os registros (agosto/2026). Cada chat é uma <b>simulação por IA sem vínculo</b> com a pessoa real.</small></p>
+  <div class="grid-cand" id="gridCand"></div>
+  <div style="margin-top:36px;text-align:center">
+    <a href="quem-falou.html" class="btn fantasma" style="display:inline-flex">🔍 Testar no jogo "Quem falou?" →</a>
+  </div>
+</section>
+
+<section class="section reveal" id="chatSec">
+  <div class="chat-wrap">
+    <div class="chat-box glass">
+      <div class="chat-head">
+        <div class="avatar" id="chatAvatar">?</div>
+        <div class="who"><h3 id="chatNome">—</h3><span id="chatPartido">—</span></div>
+        <button class="voltar" id="btnVoltar" type="button">← trocar candidato</button>
+      </div>
+      <div class="faixa-sim">🤖 Você está falando com uma <b>simulação por IA</b>, não com <span id="chatNomeFaixa">o candidato</span>.</div>
+      <div class="msgs" id="msgs"></div>
+      <div class="chat-input">
+        <input id="inputMsg" type="text" maxlength="400" placeholder="Pergunte sobre saúde, impostos, segurança…" autocomplete="off">
+        <button id="btnEnviar" type="button">Enviar</button>
+      </div>
+    </div>
+    <aside class="painel-q glass">
+      <h3>🔥 Perguntas mais realizadas</h3>
+      <p class="dica">O top 10 dos usuários — clique numa pergunta para fazê-la ao seu candidato.</p>
+      <ol id="listaQ"></ol>
+    </aside>
+  </div>
+</section>
+
+<section class="section reveal" id="como">
+  <h2 class="sec-title">Como funciona</h2>
+  <p class="sec-sub">Transparência radical: você pode auditar tudo o que o bot "sabe".</p>
+  <div class="grid-3">
+    <div class="feature glass"><div class="ico">📚</div><h3>RAG estrito, sem invenção</h3><p>O bot só responde com base num corpus público de declarações documentadas. Se não há registro, ele diz que não há — no estilo do personagem, mas sem inventar posição.</p></div>
+    <div class="feature glass"><div class="ico">🔍</div><h3>Fonte em toda resposta</h3><p>Cada resposta traz notas de rodapé com documento, data e link original. A lista completa de documentos por candidato (a "despensa" do bot) é pública.</p></div>
+    <div class="feature glass"><div class="ico">🎭</div><h3>Persona é só estilo</h3><p>Bordões e vícios de linguagem vêm de guias de persona abertos, versionados e editáveis pela comunidade. Estilo diverte; conteúdo cita fonte. E o bot <b>nunca</b> pede voto.</p></div>
+    <div class="feature glass"><div class="ico">🔓</div><h3>Código 100% aberto</h3><p>Código, prompts, scrapers e critérios de coleta são públicos (licença AGPL-3.0). A comunidade audita o equilíbrio entre candidatos.</p></div>
+    <div class="feature glass"><div class="ico">⚖️</div><h3>Dentro das regras do TSE</h3><p>Rotulagem de IA em toda resposta, interação apenas em texto (nada de voz ou vídeo sintético) e pausa automática do chat nas 72h finais da eleição.</p></div>
+    <div class="feature glass"><div class="ico">💚</div><h3>Mantido por doações</h3><p>Sem anúncios, sem planos pagos, sem patrocínio político. Só o cafezinho voluntário de quem gosta do projeto — com prestação de contas pública.</p></div>
+  </div>
+</section>
+
+<section class="section reveal" id="ouvidoria">
+  <h2 class="sec-title">Ouvidoria</h2>
+  <p class="sec-sub">Viu uma resposta errada, injusta ou fora do tom? É candidato ou campanha e quer contestar um conteúdo? Fale com a gente — todo relato é registrado e o log de correções é público.</p>
+  <form class="ouv-form glass" id="formOuv">
+    <label>Tipo de relato
+      <select style="width:100%;margin-top:6px">
+        <option>Resposta incorreta ou sem fonte</option>
+        <option>Conteúdo injusto ou ofensivo</option>
+        <option>Contestação de candidato/campanha</option>
+        <option>Sugestão ou feedback</option>
+      </select>
+    </label>
+    <label>Seu e-mail (opcional)<input type="email" placeholder="voce@exemplo.br" style="width:100%;margin-top:6px"></label>
+    <label>Descreva o ocorrido<textarea rows="4" placeholder="Cole aqui a pergunta, a resposta e o que está errado…" style="width:100%;margin-top:6px"></textarea></label>
+    <button class="btn primario" type="submit" style="justify-content:center">Enviar relato</button>
+  </form>
+</section>
+
+<footer>
+  <div class="bandeira">💚💛💙🤍</div>
+  <p style="margin-top:14px"><b>☕ Café com o Candidato</b> — projeto open source, apartidário e sem fins lucrativos.</p>
+  <p style="max-width:760px;margin:10px auto 0">As conversas são <b>simulações geradas por inteligência artificial</b> a partir de declarações públicas e <b>não representam</b> os candidatos, seus partidos ou campanhas, com os quais este projeto <b>não possui vínculo algum</b>. As respostas podem conter erros — confira sempre as fontes citadas. Este site não faz propaganda eleitoral, não recomenda candidatos e não solicita votos.</p>
+  <p style="margin-top:14px">Licença AGPL-3.0 · Código no GitHub (em breve) · Termos de Uso · Privacidade · <a href="#ouvidoria" style="color:var(--verde-vivo)">Ouvidoria</a></p>
+</footer>
+
+<div class="overlay" id="modalPre">
+  <div class="modal glass">
+    <div class="robo">🤖☕</div>
+    <h3>Antes do primeiro gole…</h3>
+    <p>Você vai conversar com uma <b>simulação por inteligência artificial</b> construída a partir de declarações públicas de <b id="modalNome">—</b>.<br><br>
+    Ela <b>não é</b> e <b>não representa</b> a pessoa real, não tem vínculo com campanha ou partido, e pode errar. Toda resposta cita as fontes — desconfie, clique e confira. 😉</p>
+    <div class="acoes">
+      <button class="btn primario" id="btnAceitar" type="button">Entendi, é uma simulação — vamos lá!</button>
+      <button class="btn fantasma" id="btnCancelar" type="button">Voltar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =================== dados de demonstração =================== */
+/* Avatar com o MESMO gradiente neutro para todos — imparcialidade visual (nada de cor "de partido") */
+const COR_AV='linear-gradient(135deg,#00c26e,#3d6bff)';
+const CANDIDATOS=[
+ {id:'lula',nome:'Luiz Inácio Lula da Silva',partido:'PT · vice: Geraldo Alckmin',ini:'LS'},
+ {id:'flavio_bolsonaro',nome:'Flávio Bolsonaro',partido:'PL',ini:'FB'},
+ {id:'ronaldo_caiado',nome:'Ronaldo Caiado',partido:'PSD · vice: Gilberto Kassab',ini:'RC'},
+ {id:'romeu_zema',nome:'Romeu Zema',partido:'Novo',ini:'RZ'},
+ {id:'renan_santos',nome:'Renan Santos',partido:'Missão · vice: Aroldo Medina',ini:'RS'},
+ {id:'augusto_cury',nome:'Augusto Cury',partido:'Avante',ini:'AC'},
+ {id:'cabo_daciolo',nome:'Cabo Daciolo',partido:'Mobiliza',ini:'CD'},
+ {id:'samara_martins',nome:'Samara Martins',partido:'UP',ini:'SM'},
+ {id:'edmilson_costa',nome:'Edmilson Costa',partido:'PCB',ini:'EC'},
+ {id:'hertz_dias',nome:'Hertz Dias',partido:'PSTU',ini:'HD'},
+ {id:'rui_costa_pimenta',nome:'Rui Costa Pimenta',partido:'PCO',ini:'RP'},
+ {id:'joaquim_barbosa',nome:'Joaquim Barbosa',partido:'DC · vice: Aldo Rebelo',ini:'JB'},
+ {id:'hero_bezerra',nome:'Heró Bezerra',partido:'PRTB',ini:'HB'}
+].map(c=>({...c,cor:COR_AV}));
+const TOP_PERGUNTAS=[
+ {q:'O que você propõe para baixar o preço dos alimentos?',n:'12,4 mil'},
+ {q:'Qual é o seu plano para a segurança pública?',n:'11,1 mil'},
+ {q:'Como pretende acabar com as filas do SUS?',n:'9,8 mil'},
+ {q:'Vai isentar o imposto de renda? Para quem?',n:'8,9 mil'},
+ {q:'O que fará pela educação básica e pelos professores?',n:'7,6 mil'},
+ {q:'Qual sua proposta para gerar empregos e valorizar o salário mínimo?',n:'6,9 mil'},
+ {q:'Como vai combater a corrupção no governo?',n:'6,2 mil'},
+ {q:'O que pretende fazer pela Amazônia e pelo clima?',n:'5,5 mil'},
+ {q:'Qual seu plano para moradia popular?',n:'4,8 mil'},
+ {q:'O que muda na aposentadoria no seu governo?',n:'4,1 mil'}
+];
+let candidatoAtual=null, pendente=null;
+
+/* =================== helpers =================== */
+const $=s=>document.querySelector(s);
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('mostra');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('mostra'),3200)}
+
+/* =================== cards (ordem aleatória) =================== */
+const grid=$('#gridCand');
+[...CANDIDATOS].sort(()=>Math.random()-.5).forEach(c=>{
+  const el=document.createElement('div');
+  el.className='card-cand glass';
+  el.innerHTML=`<div class="glare"></div><div class="avatar" style="background:${c.cor}">${c.ini}</div>
+    <h3>${c.nome}</h3><div class="partido">${c.partido}</div>
+    <span class="fict">🤖 simulação por IA</span><div class="ir">☕ conversar →</div>`;
+  el.addEventListener('click',()=>{pendente=c;$('#modalNome').textContent=c.nome;$('#modalPre').classList.add('aberto')});
+  /* tilt 3D + glare */
+  el.addEventListener('mousemove',e=>{
+    const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+    el.style.transform=`rotateY(${(x-.5)*14}deg) rotateX(${(.5-y)*12}deg) translateY(-4px)`;
+    el.style.setProperty('--mx',x*100+'%');el.style.setProperty('--my',y*100+'%');
+  });
+  el.addEventListener('mouseleave',()=>{el.style.transform=''});
+  grid.appendChild(el);
+});
+
+/* =================== modal pré-chat =================== */
+$('#btnCancelar').onclick=()=>{$('#modalPre').classList.remove('aberto');pendente=null};
+$('#modalPre').addEventListener('click',e=>{if(e.target.id==='modalPre'){$('#modalPre').classList.remove('aberto');pendente=null}});
+$('#btnAceitar').onclick=async()=>{
+  candidatoAtual=pendente;$('#modalPre').classList.remove('aberto');
+  $('#chatNome').textContent=candidatoAtual.nome;
+  $('#chatNomeFaixa').textContent=candidatoAtual.nome;
+  const av=$('#chatAvatar');av.textContent=candidatoAtual.ini;av.style.background=candidatoAtual.cor;
+  $('#msgs').innerHTML='';
+  $('#chatSec').classList.add('ativo');
+  setTimeout(()=>$('#chatSec').scrollIntoView({behavior:'smooth'}),60);
+
+  backendOk=null;
+  await verificaBackend();
+  if(backendOk){
+    $('#chatPartido').textContent=candidatoAtual.partido+' · 🔌 conectado ao Omniroute local';
+    toast('🔌 Backend local conectado — respostas reais via Omniroute!');
+    addBot(`Opa! ☕ Pega um cafezinho e senta aí. Eu sou uma <b>simulação por IA</b> de ${candidatoAtual.nome} — falo com base no que está documentado no corpus, sempre com fonte no pé da resposta. Sobre o que você quer conversar?`,{modo:'real',semFontes:true});
+  }else{
+    $('#chatPartido').textContent=candidatoAtual.partido+' · 🤖 simulação de demonstração';
+    addBot(`Opa! ☕ Pega um cafezinho e senta aí. Eu sou uma <b>simulação por IA</b> de ${candidatoAtual.nome} — falo com base no que está documentado publicamente, sempre com fonte no pé da resposta. Sobre o que você quer conversar? <i>(Backend local não conectado: rode servidor_local.py para respostas reais via Omniroute. Por enquanto, respostas de demonstração.)</i>`,{modo:'demo',semFontes:true});
+  }
+};
+$('#btnVoltar').onclick=()=>{$('#chatSec').classList.remove('ativo');candidatoAtual=null;$('#candidatos').scrollIntoView({behavior:'smooth'})};
+
+/* =================== top perguntas =================== */
+const ol=$('#listaQ');
+TOP_PERGUNTAS.forEach((p,i)=>{
+  const li=document.createElement('li');li.className='q-item';
+  li.innerHTML=`<span class="rank">${i+1}</span><span class="txt">${p.q}</span><span class="qtd">${p.n}</span>`;
+  li.onclick=()=>{ if(!candidatoAtual){toast('Escolha um candidato primeiro ☕');$('#candidatos').scrollIntoView({behavior:'smooth'});return}
+    $('#inputMsg').value=p.q;enviar(); };
+  ol.appendChild(li);
+});
+
+/* =================== chat: backend local (Omniroute) com fallback pra demo =================== */
+const BACKEND_URL='http://127.0.0.1:8787';
+let backendOk=null; // null=ainda não checou, true/false=resultado
+
+async function verificaBackend(){
+  try{
+    const r=await fetch(BACKEND_URL+'/health',{signal:AbortSignal.timeout(1500)});
+    backendOk=r.ok;
+  }catch(e){ backendOk=false; }
+  return backendOk;
+}
+
+function addUser(t){const d=document.createElement('div');d.className='msg user';d.textContent=t;$('#msgs').appendChild(d);rolar()}
+
+function addBot(html,{modo='demo',fontes=null,semFontes=false}={}){
+  const d=document.createElement('div');d.className='msg bot';
+  if(semFontes){
+    d.innerHTML=`<span class="chip">🤖 Simulação por IA${modo==='real'?' · Omniroute':' · demo'}</span><div>${html}</div>`;
+    $('#msgs').appendChild(d);rolar();return;
+  }
+  let fontesHtml;
+  if(modo==='real'){
+    fontesHtml = (fontes&&fontes.length)
+      ? `<div class="fontes">📎 <b>Fontes (corpus real):</b><br>`+fontes.map(f=>
+          `[${f.id}] ${f.fonte_tipo} — ${f.data_declaracao} · <a href="${f.fonte_url}" target="_blank" rel="noopener">${f.contexto_original}</a>`
+        ).join('<br>')+`</div>`
+      : `<div class="fontes">📎 Nenhum documento do corpus bateu com esta pergunta — por isso a resposta acima diz que não há registro público (RAG estrito, sem invenção).</div>`;
+  } else {
+    fontesHtml = `<div class="fontes">📎 <b>Fontes (exemplo de demonstração — backend local não conectado):</b><br>[1] Plano de governo registrado no TSE — 2026 · <a href="#" onclick="return false">ver documento</a><br>[2] Sabatina Jornal Exemplo — 02/06/2026 · <a href="#" onclick="return false">ver transcrição</a></div>`;
+  }
+  d.innerHTML=`<span class="chip">🤖 Simulação por IA${modo==='real'?' · Omniroute':' · demo'}</span><div>${html}</div>`+fontesHtml+
+    `<button class="report" type="button" onclick="toast('🚩 Obrigado! No site final, este reporte vai direto para a ouvidoria.')">🚩 Reportar esta resposta</button>`;
+  $('#msgs').appendChild(d);rolar();
+}
+function rolar(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
+
+const RESPOSTAS=[
+ t=>`Olha, essa pergunta sobre <b>"${t}"</b> é boa, viu? ☕ O backend local (servidor_local.py → Omniroute) não está respondendo agora, então esta é uma resposta de demonstração. No site final eu responderia <b>só</b> com o que está documentado — plano de governo, discursos, entrevistas — tudo com link para você conferir.`,
+ t=>`Meu amigo, minha amiga… sobre <b>"${t}"</b>, quando o RAG estiver ligado a resposta vem daqui: declarações públicas datadas e citadas, uma por uma. Se não houver registro público, eu vou te dizer na lata: <i>"não há declaração documentada sobre isso"</i>. Combinado?`,
+ t=>`Anota aí: <b>"${t}"</b> é exatamente o tipo de pergunta que este projeto quer responder com transparência. A versão final busca nos documentos oficiais e te entrega a posição registrada do candidato — com fonte, data e contexto. Nada de invenção. ☕`
+];
+let vez=0;
+
+async function chamaBackendReal(pergunta){
+  const r=await fetch(BACKEND_URL+'/chat',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({politico_id:candidatoAtual.id,pergunta}),
+    signal:AbortSignal.timeout(45000)
+  });
+  if(!r.ok){ const e=await r.json().catch(()=>({erro:'erro desconhecido'})); throw new Error(e.erro||('HTTP '+r.status)); }
+  return r.json();
+}
+
+async function enviar(){
+  const inp=$('#inputMsg'),t=inp.value.trim();
+  if(!t||!candidatoAtual)return;
+  addUser(t);inp.value='';
+  const dig=document.createElement('div');dig.className='digitando glass';dig.innerHTML='<i></i><i></i><i></i>';
+  $('#msgs').appendChild(dig);rolar();
+
+  if(backendOk===null) await verificaBackend();
+
+  if(backendOk){
+    try{
+      const data=await chamaBackendReal(t);
+      dig.remove();
+      addBot(data.resposta,{modo:'real',fontes:data.fontes});
+    }catch(e){
+      dig.remove();
+      backendOk=false;
+      toast('⚠️ Backend local caiu no meio do teste — voltando pra respostas de demonstração. Detalhe: '+e.message);
+      addBot(RESPOSTAS[vez++%RESPOSTAS.length](t),{modo:'demo'});
+    }
+    return;
+  }
+  setTimeout(()=>{dig.remove();addBot(RESPOSTAS[vez++%RESPOSTAS.length](t),{modo:'demo'})},900+Math.random()*800);
+}
+$('#btnEnviar').onclick=enviar;
+$('#inputMsg').addEventListener('keydown',e=>{if(e.key==='Enter')enviar()});
+
+/* =================== botão café (inativo) e ouvidoria =================== */
+$('#btnCafe').onclick=()=>toast('☕ Em breve! O botão de doação ainda não está ativo — projeto 100% mantido por doações.');
+$('#formOuv').addEventListener('submit',e=>{e.preventDefault();toast('💌 Protótipo: no site final, seu relato iria para a ouvidoria com número de protocolo.');e.target.reset()});
+
+/* =================== vida na página =================== */
+/* cursor glow + parallax dos blobs + hero */
+const glow=$('#cursorGlow'),b1=$('.b1'),b2=$('.b2'),b3=$('.b3'),hero=$('#heroTitle');
+let mx=innerWidth/2,my=innerHeight/2,gx=mx,gy=my;
+addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;
+  const px=(mx/innerWidth-.5),py=(my/innerHeight-.5);
+  b1.style.transform=`translate(${px*46}px,${py*36}px)`;
+  b2.style.transform=`translate(${px*-60}px,${py*-44}px)`;
+  b3.style.transform=`translate(${px*28}px,${py*-26}px)`;
+  if(hero)hero.style.transform=`translate(${px*10}px,${py*7}px)`;
+});
+(function animaGlow(){gx+=(mx-gx)*.12;gy+=(my-gy)*.12;glow.style.left=gx+'px';glow.style.top=gy+'px';requestAnimationFrame(animaGlow)})();
+
+/* botão café magnético */
+const cafe=$('#btnCafe');
+cafe.addEventListener('mousemove',e=>{const r=cafe.getBoundingClientRect();
+  cafe.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.25}px,${(e.clientY-r.top-r.height/2)*.35}px)`});
+cafe.addEventListener('mouseleave',()=>cafe.style.transform='');
+
+/* partículas conectadas que fogem do mouse */
+const cv=$('#particles'),ctx=cv.getContext('2d');let W,H,pts=[];
+function dimensiona(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+dimensiona();addEventListener('resize',dimensiona);
+const CORES=['0,194,110','255,223,0','61,107,255','255,255,255'];
+for(let i=0;i<70;i++)pts.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,
+  vx:(Math.random()-.5)*.45,vy:(Math.random()-.5)*.45,r:1+Math.random()*1.8,c:CORES[i%4]});
+(function tick(){
+  ctx.clearRect(0,0,W,H);
+  for(const p of pts){
+    const dx=p.x-mx,dy=p.y-my,d=Math.hypot(dx,dy);
+    if(d<140&&d>0){p.vx+=dx/d*.06;p.vy+=dy/d*.06}
+    p.vx*=.985;p.vy*=.985;p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;
+    p.x=Math.max(0,Math.min(W,p.x));p.y=Math.max(0,Math.min(H,p.y));
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fillStyle=`rgba(${p.c},.55)`;ctx.fill();
+  }
+  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+    const a=pts[i],b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(d<110){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle=`rgba(255,255,255,${(1-d/110)*.09})`;ctx.stroke()}
+  }
+  requestAnimationFrame(tick);
+})();
+
+/* reveal on scroll */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('on')}),{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>

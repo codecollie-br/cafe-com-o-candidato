@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔍 Quem falou? — Café com o Candidato</title>
+<meta name="description" content="Leia a proposta e adivinhe qual presidenciável a declarou. Toda pergunta real vem com fonte.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --verde:#009739; --verde-vivo:#00c26e; --amarelo:#FFDF00; --azul:#002776;
+  --azul-medio:#0b3fa0; --azul-claro:#3d6bff; --branco:#ffffff;
+  --bg-1:#00112b; --bg-2:#002776; --bg-3:#003a20;
+  --glass:rgba(255,255,255,.07); --glass-2:rgba(255,255,255,.11);
+  --stroke:rgba(255,255,255,.16); --stroke-2:rgba(255,255,255,.3);
+  --txt:#f2f6ff; --txt-dim:rgba(226,236,255,.72);
+  --verde-ok:#2ee88a; --vermelho-erro:#ff6b6b;
+  --radius:22px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Inter',system-ui,sans-serif;color:var(--txt);
+  background:linear-gradient(160deg,var(--bg-1) 0%,var(--bg-2) 55%,var(--bg-3) 120%);
+  min-height:100vh;overflow-x:hidden;
+}
+h1,h2,h3,.logo{font-family:'Sora',sans-serif}
+::selection{background:var(--amarelo);color:var(--azul)}
+
+#particles{position:fixed;inset:0;z-index:0;pointer-events:none}
+.blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.5;z-index:0;pointer-events:none;will-change:transform;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.blob.b1{width:46vw;height:46vw;background:radial-gradient(circle,#00c26e 0%,transparent 70%);top:-12vw;left:-10vw;animation:derive 26s ease-in-out infinite alternate}
+.blob.b2{width:40vw;height:40vw;background:radial-gradient(circle,#3d6bff 0%,transparent 70%);bottom:-8vw;right:-8vw;animation:derive 32s ease-in-out infinite alternate-reverse}
+.blob.b3{width:26vw;height:26vw;background:radial-gradient(circle,#FFDF00 0%,transparent 72%);top:38%;left:58%;opacity:.28;animation:derive 22s ease-in-out infinite alternate}
+@keyframes derive{from{transform:translate(0,0) scale(1)}to{transform:translate(4vw,-3vw) scale(1.12)}}
+#cursorGlow{position:fixed;width:420px;height:420px;border-radius:50%;pointer-events:none;z-index:1;
+  background:radial-gradient(circle,rgba(255,223,0,.14) 0%,rgba(0,194,110,.10) 40%,transparent 70%);
+  transform:translate(-50%,-50%);transition:opacity .3s;mix-blend-mode:screen}
+
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid var(--stroke);border-radius:var(--radius);box-shadow:0 12px 40px rgba(0,10,40,.35), inset 0 1px 0 rgba(255,255,255,.12)}
+.section{position:relative;z-index:2;max-width:900px;margin:0 auto;padding:40px 24px 90px}
+
+header{position:sticky;top:14px;z-index:50;max-width:1200px;margin:14px auto 0;padding:0 24px}
+.nav{display:flex;align-items:center;gap:18px;padding:12px 20px}
+.logo{font-weight:800;font-size:1.15rem;letter-spacing:-.02em;display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--txt)}
+.logo .cup{font-size:1.5rem;display:inline-block;animation:steam 3.4s ease-in-out infinite}
+@keyframes steam{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-6deg)}}
+.nav nav{margin-left:auto;display:flex;gap:6px;align-items:center}
+.nav a.link{color:var(--txt-dim);text-decoration:none;font-size:.92rem;font-weight:500;padding:9px 14px;border-radius:12px;transition:.25s}
+.nav a.link:hover{color:var(--txt);background:var(--glass-2)}
+.nav a.link.ativo{color:var(--amarelo);background:rgba(255,223,0,.1)}
+.btn-cafe{position:relative;border:none;font:inherit;font-weight:700;color:var(--azul);cursor:pointer;
+  background:linear-gradient(115deg,var(--amarelo),#ffe95c 60%,#ffd000);padding:11px 20px;border-radius:14px;
+  box-shadow:0 6px 22px rgba(255,223,0,.35);transition:transform .2s,box-shadow .25s}
+.btn-cafe:hover{box-shadow:0 10px 30px rgba(255,223,0,.5)}
+.btn-cafe .tip{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%) scale(.9);opacity:0;pointer-events:none;
+  background:rgba(0,17,43,.92);color:var(--txt);font-size:.78rem;font-weight:500;padding:7px 12px;border-radius:10px;white-space:nowrap;
+  border:1px solid var(--stroke);transition:.25s}
+.btn-cafe:hover .tip{opacity:1;transform:translateX(-50%) scale(1)}
+
+.ribbon{position:relative;z-index:40;max-width:1200px;margin:12px auto 0;padding:0 24px}
+.ribbon .inner{display:flex;gap:10px;align-items:center;font-size:.85rem;color:var(--txt-dim);
+  padding:10px 18px;border-radius:14px;background:rgba(255,223,0,.08);border:1px solid rgba(255,223,0,.25)}
+.ribbon b{color:var(--amarelo)}
+
+.hero{text-align:center;padding-top:50px}
+.hero h1{font-size:clamp(2rem,5.5vw,3.3rem);font-weight:800;letter-spacing:-.03em}
+.hero h1 .gx{background:linear-gradient(92deg,var(--verde-vivo),var(--amarelo) 55%,var(--azul-claro));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{max-width:560px;margin:18px auto 0;color:var(--txt-dim);font-size:1.05rem;line-height:1.6}
+
+.aviso-demo{display:none;margin:24px auto 0;max-width:640px;padding:12px 18px;border-radius:14px;background:rgba(255,223,0,.09);border:1px solid rgba(255,223,0,.25);font-size:.85rem;color:var(--txt-dim);text-align:center}
+.aviso-demo.on{display:block}
+.aviso-demo b{color:var(--amarelo)}
+
+.placar{display:flex;justify-content:center;gap:28px;margin:30px 0 8px;font-size:.92rem;color:var(--txt-dim)}
+.placar b{color:var(--txt);font-family:'Sora';font-size:1.1rem}
+
+.game-card{margin-top:18px;padding:34px}
+.progresso{height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:26px}
+.progresso i{display:block;height:100%;background:linear-gradient(90deg,var(--verde-vivo),var(--amarelo));border-radius:99px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+
+.citacao{position:relative;padding:8px 8px 8px 40px;font-size:1.18rem;line-height:1.6;font-weight:500}
+.citacao .aspas{position:absolute;left:-4px;top:-14px;font-size:3.2rem;font-family:'Sora';color:var(--amarelo);opacity:.6}
+.citacao-meta{margin-top:14px;font-size:.8rem;color:var(--txt-dim)}
+
+.opcoes{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:620px){.opcoes{grid-template-columns:1fr}}
+.opcao{display:flex;align-items:center;gap:12px;padding:16px 18px;border-radius:16px;background:var(--glass);border:1px solid var(--stroke);
+  cursor:pointer;transition:transform .2s,background .25s,border-color .25s;text-align:left;font:inherit;color:var(--txt);font-weight:600;font-size:.96rem}
+.opcao:hover:not(:disabled){background:var(--glass-2);transform:translateY(-2px);border-color:var(--stroke-2)}
+.opcao:disabled{cursor:default}
+.opcao .av{flex-shrink:0;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Sora';font-weight:800;font-size:.78rem;color:#00220f;background:linear-gradient(135deg,#00c26e,#3d6bff)}
+.opcao.certa{background:rgba(46,232,138,.16);border-color:var(--verde-ok)}
+.opcao.certa .av{background:linear-gradient(135deg,var(--verde-ok),#7CFFC4)}
+.opcao.errada{background:rgba(255,107,107,.14);border-color:var(--vermelho-erro)}
+.opcao.errada .av{background:linear-gradient(135deg,var(--vermelho-erro),#ffb3b3)}
+.opcao.apagada{opacity:.45}
+
+.resultado{margin-top:22px;padding:18px 20px;border-radius:16px;font-size:.9rem;line-height:1.6;animation:sobe .35s ease}
+@keyframes sobe{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.resultado.ok{background:rgba(46,232,138,.1);border:1px solid rgba(46,232,138,.35)}
+.resultado.errou{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.35)}
+.resultado a{color:var(--verde-vivo);text-decoration:none}
+.resultado a:hover{text-decoration:underline}
+
+.acoes-jogo{margin-top:24px;display:flex;justify-content:flex-end}
+.btn{font:inherit;font-weight:600;cursor:pointer;border-radius:16px;padding:13px 24px;transition:transform .2s,background .25s,box-shadow .25s;text-decoration:none;display:inline-flex;align-items:center;gap:8px;border:none}
+.btn.primario{color:#00220f;background:linear-gradient(120deg,var(--verde-vivo),#4be3a0);box-shadow:0 8px 28px rgba(0,194,110,.35)}
+.btn.primario:hover{transform:translateY(-2px);box-shadow:0 14px 36px rgba(0,194,110,.5)}
+.btn.primario:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.fantasma{color:var(--txt);background:var(--glass);border:1px solid var(--stroke)}
+.btn.fantasma:hover{background:var(--glass-2);transform:translateY(-2px)}
+
+.fim{display:none;text-align:center;padding:44px 30px}
+.fim.on{display:block}
+.fim .emoji{font-size:3rem}
+.fim h2{margin-top:12px;font-size:1.7rem}
+.fim p{margin-top:12px;color:var(--txt-dim)}
+.fim .acoes{margin-top:26px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+
+footer{position:relative;z-index:2;border-top:1px solid var(--stroke);margin-top:20px;padding:46px 24px;text-align:center;color:var(--txt-dim);font-size:.85rem;line-height:1.8}
+footer b{color:var(--txt)}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(80px);z-index:100;
+  padding:14px 22px;border-radius:14px;font-size:.9rem;background:rgba(0,17,43,.95);border:1px solid var(--stroke-2);transition:transform .4s cubic-bezier(.2,.9,.3,1.2);max-width:90vw}
+#toast.mostra{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<div id="cursorGlow"></div>
+
+<header>
+  <div class="nav glass">
+    <a class="logo" href="index.html"><span class="cup">☕</span> Café com o Candidato</a>
+    <nav>
+      <a class="link" href="index.html#como">Como funciona</a>
+      <a class="link ativo" href="quem-falou.html">🔍 Quem falou?</a>
+      <a class="link" href="index.html#ouvidoria">Ouvidoria</a>
+      <button class="btn-cafe" id="btnCafe" type="button">☕ Compre-nos um café
+        <span class="tip">Em breve! Projeto 100% mantido por doações 💚</span>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<div class="ribbon">
+  <div class="inner">⚠️ <span>As propostas exibidas aqui vêm de <b>declarações públicas documentadas com fonte</b>. Nunca inventamos frase atribuída a ninguém — quando o corpus ainda não tem dado real suficiente, o jogo mostra isso claramente e usa personagens fictícios.</span></div>
+</div>
+
+<section class="section">
+  <div class="hero">
+    <h1>🔍 <span class="gx">Quem falou?</span></h1>
+    <p class="sub">Leia a proposta e adivinhe qual presidenciável a declarou. Toda pergunta real vem com fonte — você confere assim que responder. ☕</p>
+  </div>
+
+  <div class="aviso-demo" id="avisoDemo">🎭 <b>Modo demonstração:</b> o corpus ainda não tem documentos reais de pelo menos 4 candidatos, então o jogo está usando personagens fictícios só pra você ver como funciona. Assim que a coleta de dados avançar, ele troca sozinho pra perguntas reais.</div>
+
+  <div class="placar">
+    <span>Acertos: <b id="placarAcertos">0</b></span>
+    <span>Pergunta: <b id="placarPergunta">–</b></span>
+  </div>
+
+  <div class="game-card glass" id="gameCard">
+    <div class="progresso"><i id="barraProgresso" style="width:0%"></i></div>
+    <div class="citacao"><span class="aspas">"</span><span id="textoCitacao">Carregando pergunta…</span></div>
+    <div class="citacao-meta" id="metaCitacao"></div>
+    <div class="opcoes" id="opcoes"></div>
+    <div id="resultadoBox"></div>
+    <div class="acoes-jogo"><button class="btn primario" id="btnProxima" type="button" disabled>Próxima pergunta →</button></div>
+  </div>
+
+  <div class="fim glass" id="telaFim">
+    <div class="emoji" id="fimEmoji">🎉</div>
+    <h2 id="fimTitulo">Resultado</h2>
+    <p id="fimTexto"></p>
+    <div class="acoes">
+      <button class="btn primario" id="btnJogarDeNovo" type="button">Jogar de novo</button>
+      <a class="btn fantasma" href="index.html#candidatos">☕ Ir conversar com um candidato</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p><b>☕ Café com o Candidato</b> — projeto open source, apartidário e sem fins lucrativos.</p>
+  <p style="max-width:700px;margin:10px auto 0">Este jogo usa apenas declarações documentadas com fonte pública. Nenhuma frase é inventada ou atribuída sem comprovação — quando não há dado real suficiente, o jogo avisa e usa personagens fictícios. Este site não faz propaganda eleitoral, não recomenda candidatos e não solicita votos.</p>
+</footer>
+
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('mostra');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('mostra'),3200)}
+$('#btnCafe').onclick=()=>toast('☕ Em breve! O botão de doação ainda não está ativo — projeto 100% mantido por doações.');
+
+/* =================== fundo vivo (mesmo sistema do site principal) =================== */
+const glow=$('#cursorGlow'),b1=document.querySelector('.b1'),b2=document.querySelector('.b2'),b3=document.querySelector('.b3');
+let mx=innerWidth/2,my=innerHeight/2,gx=mx,gy=my;
+addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;
+  const px=(mx/innerWidth-.5),py=(my/innerHeight-.5);
+  b1.style.transform=`translate(${px*46}px,${py*36}px)`;
+  b2.style.transform=`translate(${px*-60}px,${py*-44}px)`;
+  b3.style.transform=`translate(${px*28}px,${py*-26}px)`;
+});
+(function animaGlow(){gx+=(mx-gx)*.12;gy+=(my-gy)*.12;glow.style.left=gx+'px';glow.style.top=gy+'px';requestAnimationFrame(animaGlow)})();
+
+const cv=$('#particles'),ctx=cv.getContext('2d');let W,H,pts=[];
+function dimensiona(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+dimensiona();addEventListener('resize',dimensiona);
+const CORES=['0,194,110','255,223,0','61,107,255','255,255,255'];
+for(let i=0;i<60;i++)pts.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,
+  vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,r:1+Math.random()*1.7,c:CORES[i%4]});
+(function tick(){
+  ctx.clearRect(0,0,W,H);
+  for(const p of pts){
+    const dx=p.x-mx,dy=p.y-my,d=Math.hypot(dx,dy);
+    if(d<140&&d>0){p.vx+=dx/d*.06;p.vy+=dy/d*.06}
+    p.vx*=.985;p.vy*=.985;p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;
+    p.x=Math.max(0,Math.min(W,p.x));p.y=Math.max(0,Math.min(H,p.y));
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fillStyle=`rgba(${p.c},.5)`;ctx.fill();
+  }
+  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+    const a=pts[i],b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(d<110){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle=`rgba(255,255,255,${(1-d/110)*.08})`;ctx.stroke()}
+  }
+  requestAnimationFrame(tick);
+})();
+
+/* =================== dados de demonstração (personagens fictícios, nunca reais) =================== */
+const COR_AV='linear-gradient(135deg,#00c26e,#3d6bff)';
+const PERGUNTAS_DEMO=[
+ {texto:"Vamos criar um programa de crédito para pequenos agricultores reduzirem o preço da cesta básica na fonte, sem depender de atravessador.",
+  correta:{id:'ana_exemplo',nome:'Ana Exemplo'},
+  distratores:[{id:'beto_modelo',nome:'Beto Modelo'},{id:'clara_amostra',nome:'Clara Amostra'},{id:'davi_prototipo',nome:'Davi Protótipo'}]},
+ {texto:"Nosso plano de segurança pública prevê integração de dados entre polícias estaduais e federal, com foco em crime organizado.",
+  correta:{id:'beto_modelo',nome:'Beto Modelo'},
+  distratores:[{id:'ana_exemplo',nome:'Ana Exemplo'},{id:'elisa_rascunho',nome:'Elisa Rascunho'},{id:'fabio_demo',nome:'Fábio Demo'}]},
+ {texto:"Defendo a ampliação do horário integral nas escolas públicas, com merenda de qualidade e reforço nas disciplinas de exatas.",
+  correta:{id:'clara_amostra',nome:'Clara Amostra'},
+  distratores:[{id:'davi_prototipo',nome:'Davi Protótipo'},{id:'beto_modelo',nome:'Beto Modelo'},{id:'ana_exemplo',nome:'Ana Exemplo'}]},
+ {texto:"Vou propor um plano nacional de habitação com financiamento facilitado para famílias de baixa renda em áreas urbanas.",
+  correta:{id:'davi_prototipo',nome:'Davi Protótipo'},
+  distratores:[{id:'clara_amostra',nome:'Clara Amostra'},{id:'fabio_demo',nome:'Fábio Demo'},{id:'elisa_rascunho',nome:'Elisa Rascunho'}]},
+ {texto:"Nosso governo vai priorizar a digitalização dos serviços públicos, com meta de reduzir filas em cartórios e órgãos federais.",
+  correta:{id:'elisa_rascunho',nome:'Elisa Rascunho'},
+  distratores:[{id:'ana_exemplo',nome:'Ana Exemplo'},{id:'davi_prototipo',nome:'Davi Protótipo'},{id:'fabio_demo',nome:'Fábio Demo'}]},
+];
+
+/* =================== estado do jogo =================== */
+const BACKEND_URL='http://127.0.0.1:8787';
+let perguntas=[], modo='demo', indiceAtual=0, acertos=0, respondida=false;
+
+function embaralha(arr){return arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1])}
+
+function montaPerguntasDemo(){
+  return embaralha(PERGUNTAS_DEMO).map(p=>{
+    const opcoes=embaralha([p.correta,...p.distratores]).map(o=>({politico_id:o.id,nome_politico:o.nome}));
+    return {texto:p.texto,opcoes,resposta_correta_politico_id:p.correta.id,fonte:null,demo:true};
+  });
+}
+
+async function carregaPerguntas(){
+  try{
+    const r=await fetch(BACKEND_URL+'/quiz?quantidade=6',{signal:AbortSignal.timeout(4000)});
+    if(r.ok){
+      const data=await r.json();
+      if(data.modo==='real'&&data.perguntas&&data.perguntas.length>0){
+        modo='real';
+        return data.perguntas;
+      }
+    }
+  }catch(e){ /* backend offline — cai pro demo abaixo */ }
+  modo='demo';
+  $('#avisoDemo').classList.add('on');
+  return montaPerguntasDemo();
+}
+
+function iniciais(nome){return nome.split(' ').filter(Boolean).slice(0,2).map(p=>p[0]).join('').toUpperCase()}
+
+function renderPergunta(){
+  const p=perguntas[indiceAtual];
+  respondida=false;
+  $('#textoCitacao').textContent=p.texto;
+  $('#metaCitacao').textContent=modo==='real'?'📎 Declaração real — fonte revelada após você responder.':'🎭 Proposta fictícia de demonstração.';
+  $('#placarPergunta').textContent=`${indiceAtual+1} / ${perguntas.length}`;
+  $('#barraProgresso').style.width=`${(indiceAtual/perguntas.length)*100}%`;
+  $('#resultadoBox').innerHTML='';
+  $('#btnProxima').disabled=true;
+
+  const box=$('#opcoes');box.innerHTML='';
+  p.opcoes.forEach(o=>{
+    const btn=document.createElement('button');
+    btn.className='opcao';btn.type='button';
+    btn.dataset.politicoId=o.politico_id;
+    btn.innerHTML=`<span class="av">${iniciais(o.nome_politico)}</span><span>${o.nome_politico}</span>`;
+    btn.onclick=()=>responde(o.politico_id,btn);
+    box.appendChild(btn);
+  });
+}
+
+function responde(escolhidoId,btnClicado){
+  if(respondida)return;
+  respondida=true;
+  const p=perguntas[indiceAtual];
+  const acertou=escolhidoId===p.resposta_correta_politico_id;
+  if(acertou)acertos++;
+  $('#placarAcertos').textContent=acertos;
+
+  [...document.querySelectorAll('.opcao')].forEach(btn=>{
+    btn.disabled=true;
+    if(btn.dataset.politicoId===p.resposta_correta_politico_id){btn.classList.add('certa')}
+    else if(btn===btnClicado){btn.classList.add('errada')}
+    else{btn.classList.add('apagada')}
+  });
+
+  const box=$('#resultadoBox');
+  const nomeCerto=p.opcoes.find(o=>o.politico_id===p.resposta_correta_politico_id).nome_politico;
+  let fonteHtml='';
+  if(modo==='real'&&p.fonte){
+    fonteHtml=`<br>📎 ${p.fonte.fonte_tipo} — ${p.fonte.data_declaracao} · <a href="${p.fonte.fonte_url}" target="_blank" rel="noopener">${p.fonte.contexto_original}</a>`;
+  }else{
+    fonteHtml=`<br>🎭 Proposta fictícia de demonstração — não é uma declaração real.`;
+  }
+  const div=document.createElement('div');
+  div.className='resultado '+(acertou?'ok':'errou');
+  div.innerHTML=(acertou?'✅ <b>Acertou!</b> ':'❌ <b>Não foi dessa vez.</b> ')+`Foi <b>${nomeCerto}</b>.`+fonteHtml;
+  box.appendChild(div);
+
+  $('#btnProxima').disabled=false;
+  $('#barraProgresso').style.width=`${((indiceAtual+1)/perguntas.length)*100}%`;
+}
+
+function proximaPergunta(){
+  indiceAtual++;
+  if(indiceAtual>=perguntas.length){mostraFim();return}
+  renderPergunta();
+}
+
+function mostraFim(){
+  $('#gameCard').style.display='none';
+  const total=perguntas.length;
+  const pct=Math.round((acertos/total)*100);
+  let emoji='🎉',msg='';
+  if(pct===100){emoji='🏆';msg='Cravou todas! Você acompanha de perto as propostas públicas.';}
+  else if(pct>=60){emoji='☕';msg='Mandou bem! Boa parte das propostas você reconheceu.';}
+  else{emoji='🤔';msg='Nada mal pra começar — vale explorar o "Como funciona" e ler mais fontes.';}
+  $('#fimEmoji').textContent=emoji;
+  $('#fimTitulo').textContent=`${acertos} de ${total} — ${pct}%`;
+  $('#fimTexto').textContent=msg+(modo==='demo'?' (Este resultado foi em modo demonstração, com personagens fictícios.)':'');
+  $('#telaFim').classList.add('on');
+}
+
+async function iniciaJogo(){
+  $('#telaFim').classList.remove('on');
+  $('#gameCard').style.display='';
+  acertos=0;indiceAtual=0;
+  $('#placarAcertos').textContent='0';
+  $('#textoCitacao').textContent='Carregando pergunta…';
+  perguntas=await carregaPerguntas();
+  renderPergunta();
+}
+
+$('#btnProxima').onclick=proximaPergunta;
+$('#btnJogarDeNovo').onclick=iniciaJogo;
+iniciaJogo();
+</script>
+</body>
+</html>

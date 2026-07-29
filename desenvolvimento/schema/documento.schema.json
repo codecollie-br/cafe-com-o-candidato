@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cafecomocandidato.org/schema/documento.schema.json",
+  "title": "Documento do Corpus — Café com o Candidato",
+  "description": "Contrato de dados de todo item ingerido no corpus RAG. Ver desenvolvimento/docs/padrao-documento.md.",
+  "type": "object",
+  "required": [
+    "id",
+    "politico_id",
+    "nome_politico",
+    "texto",
+    "fonte_tipo",
+    "fonte_url",
+    "data_declaracao",
+    "contexto_original"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^doc_[a-zA-Z0-9_-]+$",
+      "description": "Identificador único do documento no corpus."
+    },
+    "politico_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$",
+      "description": "Slug estável do político (snake_case, sem acentos). Chave de filtro do retrieval."
+    },
+    "nome_politico": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Nome público exibido nas citações."
+    },
+    "texto": {
+      "type": "string",
+      "minLength": 20,
+      "description": "Trecho declarado, limpo. Vira embedding e contexto do LLM."
+    },
+    "fonte_tipo": {
+      "type": "string",
+      "enum": [
+        "PLANO_GOVERNO",
+        "DISCURSO_CAMARA",
+        "DISCURSO_SENADO",
+        "VOTACAO",
+        "ENTREVISTA",
+        "SABATINA",
+        "DEBATE",
+        "REDE_SOCIAL",
+        "DIARIO_OFICIAL",
+        "LIVRO",
+        "OUTRO"
+      ],
+      "description": "Tipo da fonte. OUTRO exige justificativa no PR de ingestão."
+    },
+    "fonte_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "Link público e direto para a fonte original. Obrigatório."
+    },
+    "data_declaracao": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Data da declaração (YYYY-MM-DD), não da coleta."
+    },
+    "contexto_original": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Onde/como a declaração ocorreu (sessão, veículo, evento)."
+    },
+    "coletado_em": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Opcional. Data/hora ISO 8601 da ingestão."
+    },
+    "hash_conteudo": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Opcional. SHA-256 do campo texto, para deduplicação."
+    },
+    "tema": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+      "uniqueItems": true,
+      "description": "Opcional. Tags de pauta para métricas de cobertura."
+    },
+    "parent_id": {
+      "type": "string",
+      "pattern": "^doc_[a-zA-Z0-9_-]+$",
+      "description": "Opcional. Documento-pai quando este item é um chunk."
+    }
+  }
+}
