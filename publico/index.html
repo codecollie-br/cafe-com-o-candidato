@@ -378,12 +378,12 @@ $('#btnAceitar').onclick=async()=>{
   backendOk=null;
   await verificaBackend();
   if(backendOk){
-    $('#chatPartido').textContent=candidatoAtual.partido+' · 🔌 conectado ao Omniroute local';
-    toast('🔌 Backend local conectado — respostas reais via Omniroute!');
+    $('#chatPartido').textContent=candidatoAtual.partido;
+    toast('☕ Conectado — respostas baseadas no acervo documentado.');
     addBot(`Opa! ☕ Pega um cafezinho e senta aí. Eu sou uma <b>simulação por IA</b> de ${candidatoAtual.nome} — falo com base no que está documentado no corpus, sempre com fonte no pé da resposta. Sobre o que você quer conversar?`,{modo:'real',semFontes:true});
   }else{
     $('#chatPartido').textContent=candidatoAtual.partido+' · 🤖 simulação de demonstração';
-    addBot(`Opa! ☕ Pega um cafezinho e senta aí. Eu sou uma <b>simulação por IA</b> de ${candidatoAtual.nome} — falo com base no que está documentado publicamente, sempre com fonte no pé da resposta. Sobre o que você quer conversar? <i>(Backend local não conectado: rode servidor_local.py para respostas reais via Omniroute. Por enquanto, respostas de demonstração.)</i>`,{modo:'demo',semFontes:true});
+    addBot(`Opa! ☕ Pega um cafezinho e senta aí. Eu sou uma <b>simulação por IA</b> de ${candidatoAtual.nome} — falo com base no que está documentado publicamente, sempre com fonte no pé da resposta. Sobre o que você quer conversar? <i>(No momento estou em modo de demonstração: as respostas abaixo são exemplos, não declarações documentadas.)</i>`,{modo:'demo',semFontes:true});
   }
 };
 $('#btnVoltar').onclick=()=>{$('#chatSec').classList.remove('ativo');candidatoAtual=null;$('#candidatos').scrollIntoView({behavior:'smooth'})};
@@ -398,7 +398,7 @@ TOP_PERGUNTAS.forEach((p,i)=>{
   ol.appendChild(li);
 });
 
-/* =================== chat: backend local (Omniroute) com fallback pra demo =================== */
+/* =================== chat: backend com fallback pra demo =================== */
 const BACKEND_URL='http://127.0.0.1:8787';
 let backendOk=null; // null=ainda não checou, true/false=resultado
 
@@ -415,7 +415,7 @@ function addUser(t){const d=document.createElement('div');d.className='msg user'
 function addBot(html,{modo='demo',fontes=null,semFontes=false}={}){
   const d=document.createElement('div');d.className='msg bot';
   if(semFontes){
-    d.innerHTML=`<span class="chip">🤖 Simulação por IA${modo==='real'?' · Omniroute':' · demo'}</span><div>${html}</div>`;
+    d.innerHTML=`<span class="chip">🤖 Simulação por IA${modo==='real'?'':' · demo'}</span><div>${html}</div>`;
     $('#msgs').appendChild(d);rolar();return;
   }
   let fontesHtml;
@@ -428,14 +428,14 @@ function addBot(html,{modo='demo',fontes=null,semFontes=false}={}){
   } else {
     fontesHtml = `<div class="fontes">📎 <b>Fontes (exemplo de demonstração — backend local não conectado):</b><br>[1] Plano de governo registrado no TSE — 2026 · <a href="#" onclick="return false">ver documento</a><br>[2] Sabatina Jornal Exemplo — 02/06/2026 · <a href="#" onclick="return false">ver transcrição</a></div>`;
   }
-  d.innerHTML=`<span class="chip">🤖 Simulação por IA${modo==='real'?' · Omniroute':' · demo'}</span><div>${html}</div>`+fontesHtml+
+  d.innerHTML=`<span class="chip">🤖 Simulação por IA${modo==='real'?'':' · demo'}</span><div>${html}</div>`+fontesHtml+
     `<button class="report" type="button" onclick="toast('🚩 Obrigado! No site final, este reporte vai direto para a ouvidoria.')">🚩 Reportar esta resposta</button>`;
   $('#msgs').appendChild(d);rolar();
 }
 function rolar(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 
 const RESPOSTAS=[
- t=>`Olha, essa pergunta sobre <b>"${t}"</b> é boa, viu? ☕ O backend local (servidor_local.py → Omniroute) não está respondendo agora, então esta é uma resposta de demonstração. No site final eu responderia <b>só</b> com o que está documentado — plano de governo, discursos, entrevistas — tudo com link para você conferir.`,
+ t=>`Olha, essa pergunta sobre <b>"${t}"</b> é boa, viu? ☕ O serviço de respostas não está disponível agora, então esta é uma resposta de demonstração. No site final eu responderia <b>só</b> com o que está documentado — plano de governo, discursos, entrevistas — tudo com link para você conferir.`,
  t=>`Meu amigo, minha amiga… sobre <b>"${t}"</b>, quando o RAG estiver ligado a resposta vem daqui: declarações públicas datadas e citadas, uma por uma. Se não houver registro público, eu vou te dizer na lata: <i>"não há declaração documentada sobre isso"</i>. Combinado?`,
  t=>`Anota aí: <b>"${t}"</b> é exatamente o tipo de pergunta que este projeto quer responder com transparência. A versão final busca nos documentos oficiais e te entrega a posição registrada do candidato — com fonte, data e contexto. Nada de invenção. ☕`
 ];
