@@ -398,16 +398,43 @@ $('#btnAceitar').onclick=async()=>{
 $('#btnVoltar').onclick=()=>{$('#chatSec').classList.remove('ativo');candidatoAtual=null;$('#candidatos').scrollIntoView({behavior:'smooth'})};
 
 /* =================== top perguntas =================== */
+/* Identificador da conversa. Vive só nesta aba (sessionStorage) e some quando
+   ela fecha. NÃO identifica ninguém: serve para amarrar os turnos de um mesmo
+   diálogo na auditoria e para o mesmo visitante não inflar uma pergunta
+   clicando repetido. */
+const SESSAO=(()=>{ try{
+  let s=sessionStorage.getItem('cafe_sessao');
+  if(!s){ s=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+          sessionStorage.setItem('cafe_sessao',s); }
+  return s;
+}catch(e){ return null } })();
+
 const ol=$('#listaQ');
-/* Ordena de verdade pelo contador: a posição no array deixa de importar, e a
-   medalha de 1º/2º/3º (o CSS usa nth-child) passa a seguir o número. */
-[...TOP_PERGUNTAS].sort((a,b)=>b.n-a.n).forEach((p,i)=>{
-  const li=document.createElement('li');li.className='q-item';
-  li.innerHTML=`<span class="rank">${i+1}</span><span class="txt">${p.q}</span><span class="qtd">${fmtQtd(p.n)}</span>`;
-  li.onclick=()=>{ if(!candidatoAtual){toast('Escolha um candidato primeiro ☕');$('#candidatos').scrollIntoView({behavior:'smooth'});return}
-    $('#inputMsg').value=p.q;enviar(); };
-  ol.appendChild(li);
-});
+function pintarRanking(lista){
+  ol.innerHTML='';
+  lista.forEach((p,i)=>{
+    const li=document.createElement('li');li.className='q-item';
+    li.innerHTML=`<span class="rank">${i+1}</span><span class="txt">${p.q}</span><span class="qtd">${fmtQtd(p.n)}</span>`;
+    li.onclick=()=>{
+      /* Conta o clique sem bloquear o chat: o visitante não espera o POST. */
+      if(p.id&&SESSAO){ fetch(`/publico/perguntas/${p.id}/clique`,{method:'POST',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({sessao_id:SESSAO})}).catch(()=>{}); }
+      if(!candidatoAtual){toast('Escolha um candidato primeiro ☕');$('#candidatos').scrollIntoView({behavior:'smooth'});return}
+      $('#inputMsg').value=p.q;enviar();
+    };
+    ol.appendChild(li);
+  });
+}
+
+/* Pinta na hora com a lista embutida (a página não fica vazia esperando rede) e
+   troca pela do servidor quando ela chegar. Se a API não responder — protótipo
+   aberto como arquivo local, backend fora do ar — a lista embutida fica. */
+pintarRanking([...TOP_PERGUNTAS].sort((a,b)=>b.n-a.n));
+fetch('/publico/perguntas').then(r=>r.ok?r.json():null).then(d=>{
+  if(d&&Array.isArray(d.perguntas)&&d.perguntas.length){
+    pintarRanking(d.perguntas.map(p=>({id:p.id,q:p.texto,n:p.total})));
+  }
+}).catch(()=>{});
 
 /* =================== chat: backend com fallback pra demo =================== */
 const BACKEND_URL='http://127.0.0.1:8787';
@@ -456,7 +483,7 @@ async function chamaBackendReal(pergunta){
   const r=await fetch(BACKEND_URL+'/chat',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({politico_id:candidatoAtual.id,pergunta}),
+    body:JSON.stringify({politico_id:candidatoAtual.id,pergunta,sessao_id:SESSAO}),
     signal:AbortSignal.timeout(45000)
   });
   if(!r.ok){ const e=await r.json().catch(()=>({erro:'erro desconhecido'})); throw new Error(e.erro||('HTTP '+r.status)); }
