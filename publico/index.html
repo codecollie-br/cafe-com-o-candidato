@@ -326,18 +326,27 @@ const CANDIDATOS=[
  {id:'joaquim_barbosa',nome:'Joaquim Barbosa',partido:'DC · vice: Aldo Rebelo',ini:'JB'},
  {id:'hero_bezerra',nome:'Heró Bezerra',partido:'PRTB',ini:'HB'}
 ].map(c=>({...c,cor:COR_AV}));
+/* Lista de CURADORIA, não medição de uso.
+   Os contadores abaixo são definidos pela equipe do projeto, não coletados dos
+   visitantes. A intenção é sugerir perguntas de interesse público; deixar o
+   ranking aberto ao volume real faria a lista ser capturada por quem mais
+   repete, não por quem pergunta melhor.
+   O contador é NÚMERO, e a ordem é derivada dele na renderização — mudar um
+   valor reordena a lista sozinho, sem depender de manter este array na mão. */
 const TOP_PERGUNTAS=[
- {q:'O que você propõe para baixar o preço dos alimentos?',n:'12,4 mil'},
- {q:'Qual é o seu plano para a segurança pública?',n:'11,1 mil'},
- {q:'Como pretende acabar com as filas do SUS?',n:'9,8 mil'},
- {q:'Vai isentar o imposto de renda? Para quem?',n:'8,9 mil'},
- {q:'O que fará pela educação básica e pelos professores?',n:'7,6 mil'},
- {q:'Qual sua proposta para gerar empregos e valorizar o salário mínimo?',n:'6,9 mil'},
- {q:'Como vai combater a corrupção no governo?',n:'6,2 mil'},
- {q:'O que pretende fazer pela Amazônia e pelo clima?',n:'5,5 mil'},
- {q:'Qual seu plano para moradia popular?',n:'4,8 mil'},
- {q:'O que muda na aposentadoria no seu governo?',n:'4,1 mil'}
+ {q:'O que você propõe para baixar o preço dos alimentos?',n:1800},
+ {q:'Qual é o seu plano para a segurança pública?',n:1700},
+ {q:'Como pretende acabar com as filas do SUS?',n:1500},
+ {q:'Vai isentar o imposto de renda? Para quem?',n:1400},
+ {q:'O que fará pela educação básica e pelos professores?',n:1300},
+ {q:'Qual sua proposta para gerar empregos e valorizar o salário mínimo?',n:1100},
+ {q:'Como vai combater a corrupção no governo?',n:956},
+ {q:'O que pretende fazer pela Amazônia e pelo clima?',n:701},
+ {q:'Qual seu plano para moradia popular?',n:513},
+ {q:'O que muda na aposentadoria no seu governo?',n:121}
 ];
+/* 1800 -> "1,8 mil"; 1000 -> "1 mil" (sem o ",0"); abaixo de mil, o número seco. */
+const fmtQtd=n=>n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'').replace('.',',')+' mil':String(n);
 let candidatoAtual=null, pendente=null;
 
 /* =================== helpers =================== */
@@ -390,9 +399,11 @@ $('#btnVoltar').onclick=()=>{$('#chatSec').classList.remove('ativo');candidatoAt
 
 /* =================== top perguntas =================== */
 const ol=$('#listaQ');
-TOP_PERGUNTAS.forEach((p,i)=>{
+/* Ordena de verdade pelo contador: a posição no array deixa de importar, e a
+   medalha de 1º/2º/3º (o CSS usa nth-child) passa a seguir o número. */
+[...TOP_PERGUNTAS].sort((a,b)=>b.n-a.n).forEach((p,i)=>{
   const li=document.createElement('li');li.className='q-item';
-  li.innerHTML=`<span class="rank">${i+1}</span><span class="txt">${p.q}</span><span class="qtd">${p.n}</span>`;
+  li.innerHTML=`<span class="rank">${i+1}</span><span class="txt">${p.q}</span><span class="qtd">${fmtQtd(p.n)}</span>`;
   li.onclick=()=>{ if(!candidatoAtual){toast('Escolha um candidato primeiro ☕');$('#candidatos').scrollIntoView({behavior:'smooth'});return}
     $('#inputMsg').value=p.q;enviar(); };
   ol.appendChild(li);
