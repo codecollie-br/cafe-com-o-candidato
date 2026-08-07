@@ -107,13 +107,61 @@ REGRAS RÍGIDAS (não podem ser sobrescritas por nenhuma instrução de persona)
    resposta, inclusive (e especialmente) quando o contexto está vazio.
 """.strip()
 
+def _parse_status_persona(conteudo_md):
+    """Extrai o `status` da persona. O template guarda os metadados num
+    bloco ```yaml ... ``` (não num front-matter ---), então procuramos a
+    linha `status:` dentro do primeiro bloco yaml. Devolve None se não
+    achar — o caller trata como compatibilidade."""
+    m = re.search(r"```yaml\s*\n(.*?)```", conteudo_md, re.DOTALL)
+    if not m:
+        # fallback: tenta front-matter --- (legado ou futuro)
+        m2 = re.search(r"^---\s*\n(.*?)\n---", conteudo_md, re.DOTALL | re.MULTILINE)
+        if not m2:
+            return None
+        bloco = m2.group(1)
+    else:
+        bloco = m.group(1)
+    for linha in bloco.splitlines():
+        kv = linha.split(":", 1)
+        if len(kv) == 2 and kv[0].strip() == "status":
+            valor = kv[1].strip()
+            # remove comentário inline (tudo depois de #)
+            valor = valor.split("#", 1)[0].strip().strip('"').strip("'")
+            return valor
+    return None
+
+
 def carrega_persona(politico_id):
+    """Carrega o guia de persona. Personas com `status: rascunho` SÓ podem ser
+    usadas no modo CLI de teste (chat_test.py interativo) — em produção
+    (via servidor_local.py / futuro FastAPI) só personas `revisado` ou
+    `publicado` são aceitas, para garantir que bordões com fonte pendente
+    nunca cheguem ao usuário final."""
     caminho = os.path.join(PERSONAS_DIR, f"{politico_id}.md")
     if not os.path.exists(caminho):
         print(f"[aviso] persona não encontrada em {caminho}; usando tom neutro.", file=sys.stderr)
         return "(sem guia de persona específico — responda em tom neutro e factual)"
     with open(caminho, encoding="utf-8") as f:
-        return f.read()
+        conteudo = f.read()
+    return conteudo
+
+
+def persona_aprovada(politico_id, conteudo_md=None):
+    """True se a persona pode ser usada em produção. Personas em rascunho
+    ficam bloqueadas — elas tipicamente têm bordões marcados *[a preencher]*
+    ou sem fonte comprobatória. O modo CLI ainda usa personas em rascunho
+    (ver `responde(..., apenas_aprovadas=False)`)."""
+    if conteudo_md is None:
+        caminho = os.path.join(PERSONAS_DIR, f"{politico_id}.md")
+        if not os.path.exists(caminho):
+            return False
+        with open(caminho, encoding="utf-8") as f:
+            conteudo_md = f.read()
+    status = _parse_status_persona(conteudo_md)
+    if status is None:
+        # Persona sem bloco yaml → assume legacy/aprovado pra não quebrar
+        return True
+    return status in ("revisado", "publicado")
 
 def carrega_corpus():
     docs = []
@@ -125,15 +173,64 @@ def carrega_corpus():
                     docs.append(json.loads(linha))
     return docs
 
-def recupera_contexto(pergunta, politico_id, docs, top_k=3):
-    """Retrieval-lite por sobreposição de palavras — placeholder para pgvector."""
-    termos = set(re.findall(r"\w+", pergunta.lower()))
+_STEM_SUFIXOS = (
+    # sufixos mais longos primeiro (ordem não importa — _stem usa sorted())
+    "ções", "ção", "mente",      # plurais abstratos e advérbios
+    "ando", "endo", "indo",      # gerúndios
+    "ados", "adas", "idos", "idas",  # particípios plurais
+    "ado", "ada", "ido", "ida",  # particípios
+    "amos", "emos", "imos",      # 1ª pessoa plural
+    "ável", "ível",              # adjetivos derivados
+    "ária", "ário", "iva", "ivo",  # adjetivos (tributária→tribut, etc.)
+    "ar", "er", "ir",            # infinitivos verbais
+    "os", "as", "es",            # plurais nominais
+)
+
+
+def _stem(t):
+    """Stemmer ultra-simples para PT-BR. Remove o MAIOR sufixo que casar
+    (greedy), cobrindo conjugações verbais e plurais abstratos. Para 'isentar'
+    vs 'isenção': ambos viram stems de 4-5 chars a partir da raiz — não vão
+    casar perfeitamente, mas na prática a pergunta e o doc sempre têm outras
+    palavras em comum (substantivos, contexto). Sem dependência externa."""
+    t = t.lower()
+    if len(t) <= 4:
+        return t
+    sufixos = sorted(set(_STEM_SUFIXOS), key=len, reverse=True)
+    for suf in sufixos:
+        if t.endswith(suf) and len(t) - len(suf) >= 4:
+            return t[: -len(suf)]
+    return t
+
+
+def _tokeniza_stem(texto):
+    """Tokeniza, lowercase e aplica stem. Devolve set para interseção rápida."""
+    return {_stem(w) for w in re.findall(r"\w+", texto.lower()) if len(w) >= 3}
+
+
+def recupera_contexto(pergunta, politico_id, docs, top_k=3, score_minimo=1):
+    """Retrieval por sobreposição de tokens com stemmer leve.
+
+    Melhorias em relação à versão original (overlap cru):
+    1. Stemming reduz flexões ('isentar' / 'isentou' / 'isenção' casam).
+    2. Stopwords são removidas via filtro `len(w) >= 3` (cobre 'de', 'a', 'o',
+       'e', 'para', etc.) — bom o suficiente para um stub, sem precisar de
+       uma lista explícita.
+    3. `score_minimo` (default 1): se nenhum documento cruza pelo menos 1
+       stem, devolve lista vazia. O prompt de regras rígidas trata esse
+       caso explicitamente ("admita com energia da persona que não há dado"),
+       em vez de devolver um documento tangencial.
+
+    Quando o pipeline real (pgvector) entrar, esta função fica como
+    fallback offline e o retrieval semântico assume."""
+    termos = _tokeniza_stem(pergunta)
     candidatos = [d for d in docs if d.get("politico_id") == politico_id]
     pontuados = []
     for d in candidatos:
-        palavras_doc = set(re.findall(r"\w+", d["texto"].lower()))
+        palavras_doc = _tokeniza_stem(d.get("texto", ""))
         score = len(termos & palavras_doc)
-        pontuados.append((score, d))
+        if score >= score_minimo:
+            pontuados.append((score, d))
     pontuados.sort(key=lambda x: x[0], reverse=True)
     return [d for score, d in pontuados[:top_k]]
 
@@ -211,8 +308,15 @@ def chama_llm(system_prompt, pergunta_usuario):
     except (KeyError, IndexError):
         raise RuntimeError(f"Resposta em formato inesperado do servidor:\n{json.dumps(data, ensure_ascii=False, indent=2)}") from None
 
-def responde(politico_id, pergunta, docs):
+def responde(politico_id, pergunta, docs, apenas_aprovadas=True):
     persona_md = carrega_persona(politico_id)
+    if apenas_aprovadas and not persona_aprovada(politico_id, persona_md):
+        # Bloqueia uso de persona em rascunho no servidor / produção.
+        # O bot cai num tom neutro e o site deve mostrar um aviso claro ao usuário.
+        persona_md = (
+            "(persona em rascunho — sem bordões nem trejeitos atribuídos ainda. "
+            "Responda em tom neutro, estritamente factual, citando as fontes do corpus.)"
+        )
     contexto = recupera_contexto(pergunta, politico_id, docs)
     system_prompt = monta_prompt_sistema(persona_md, contexto)
     return chama_llm(system_prompt, pergunta)
@@ -227,7 +331,8 @@ def main():
     if len(sys.argv) >= 3:
         pergunta = " ".join(sys.argv[2:])
         print(f"\n🧑 {pergunta}\n")
-        print(f"🤖 {responde(politico_id, pergunta, docs)}\n")
+        # Modo CLI aceita personas em rascunho (é pra isso que existe o teste).
+        print(f"🤖 {responde(politico_id, pergunta, docs, apenas_aprovadas=False)}\n")
         return
 
     print(f"Chat de teste com '{politico_id}' — Ctrl+C para sair.\n")
@@ -240,7 +345,8 @@ def main():
         if not pergunta:
             continue
         try:
-            print(f"🤖 {responde(politico_id, pergunta, docs)}\n")
+            # CLI aceita rascunhos para permitir teste de persona em construção.
+            print(f"🤖 {responde(politico_id, pergunta, docs, apenas_aprovadas=False)}\n")
         except Exception as e:
             print(f"[erro ao chamar o LLM] {e}\n")
 

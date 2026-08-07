@@ -36,3 +36,17 @@ desenvolvimento/
 - Toda resposta factual cita fonte do corpus.
 - Sem resposta quando não há registro público ("não há declaração pública registrada sobre isso").
 - Rótulo "Simulação por IA" presente em toda resposta renderizada.
+
+## O que vai pro repositório público vs o que fica restrito
+
+Por design, **nem tudo o que faz o projeto rodar está neste repositório**, e isso é deliberado:
+
+| Vai pro repo (público, AGPL) | Fica restrito (não-committed) |
+|---|---|
+| Código do backend (`desenvolvimento/backend/`) | Banco de dados PostgreSQL + pgvector com o corpus |
+| Prompts, regras rígidas, padrões de persona | Documentos crus ingeridos de fontes (com versão pública editada em `candidatos/*.md`) |
+| `personas/<candidato>.md` (estilo) | Scrapers/transcribers rodando em infraestrutura privada |
+| `schema/documento.schema.json` (contrato) | Credenciais de LLM/provedores (`.env`) |
+| Templates e exemplos de validação | Métricas de auditoria e logs de sessão |
+
+**Por que essa separação?** Para que a "transparência radical" continue significando algo: o visitante e o pesquisador podem auditar *como* o bot decide (código, prompts, regras), mas o repositório não vira um dump do banco que alimentaria forks rivais nem expõe URLs internas ou credenciais. A licença AGPL garante que qualquer fork hospedado mantenha seu código aberto, mesmo que seus dados continuem privados.

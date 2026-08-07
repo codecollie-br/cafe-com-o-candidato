@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🔍 Quem falou? — Café com o Candidato</title>
 <meta name="description" content="Leia a proposta e adivinhe qual presidenciável a declarou. Toda pergunta real vem com fonte.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com data: blob:; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:8787 http://localhost:8787;">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -196,6 +197,11 @@ const $=s=>document.querySelector(s);
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('mostra');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('mostra'),3200)}
 $('#btnCafe').onclick=()=>toast('☕ Em breve! O botão de doação ainda não está ativo — projeto 100% mantido por doações.');
 
+/* =================== segurança =================== */
+const _ESC_MAP={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'};
+function esc(s){return String(s==null?'':s).replace(/[&<>"'`]/g,c=>_ESC_MAP[c])}
+function _urlSegura(u){return typeof u==='string' && /^https?:\/\/[^\s<>"']+$/i.test(u)}
+
 /* =================== fundo vivo (mesmo sistema do site principal) =================== */
 const glow=$('#cursorGlow'),b1=document.querySelector('.b1'),b2=document.querySelector('.b2'),b3=document.querySelector('.b3');
 let mx=innerWidth/2,my=innerHeight/2,gx=mx,gy=my;
@@ -289,15 +295,16 @@ function renderPergunta(){
   $('#metaCitacao').textContent=modo==='real'?'📎 Declaração real — fonte revelada após você responder.':'🎭 Proposta fictícia de demonstração.';
   $('#placarPergunta').textContent=`${indiceAtual+1} / ${perguntas.length}`;
   $('#barraProgresso').style.width=`${(indiceAtual/perguntas.length)*100}%`;
-  $('#resultadoBox').innerHTML='';
+  $('#resultadoBox').textContent='';
   $('#btnProxima').disabled=true;
 
-  const box=$('#opcoes');box.innerHTML='';
+  const box=$('#opcoes');box.textContent='';
   p.opcoes.forEach(o=>{
     const btn=document.createElement('button');
     btn.className='opcao';btn.type='button';
     btn.dataset.politicoId=o.politico_id;
-    btn.innerHTML=`<span class="av">${iniciais(o.nome_politico)}</span><span>${o.nome_politico}</span>`;
+    const av=document.createElement('span'); av.className='av'; av.textContent=iniciais(o.nome_politico); btn.appendChild(av);
+    const nm=document.createElement('span'); nm.textContent=o.nome_politico; btn.appendChild(nm);
     btn.onclick=()=>responde(o.politico_id,btn);
     box.appendChild(btn);
   });
@@ -319,16 +326,31 @@ function responde(escolhidoId,btnClicado){
   });
 
   const box=$('#resultadoBox');
-  const nomeCerto=p.opcoes.find(o=>o.politico_id===p.resposta_correta_politico_id).nome_politico;
-  let fonteHtml='';
-  if(modo==='real'&&p.fonte){
-    fonteHtml=`<br>📎 ${p.fonte.fonte_tipo} — ${p.fonte.data_declaracao} · <a href="${p.fonte.fonte_url}" target="_blank" rel="noopener">${p.fonte.contexto_original}</a>`;
-  }else{
-    fonteHtml=`<br>🎭 Proposta fictícia de demonstração — não é uma declaração real.`;
-  }
+  const opCerta=p.opcoes.find(o=>o.politico_id===p.resposta_correta_politico_id);
+  const nomeCerto=opCerta ? opCerta.nome_politico : '';
   const div=document.createElement('div');
   div.className='resultado '+(acertou?'ok':'errou');
-  div.innerHTML=(acertou?'✅ <b>Acertou!</b> ':'❌ <b>Não foi dessa vez.</b> ')+`Foi <b>${nomeCerto}</b>.`+fonteHtml;
+  // Tudo via createElement — nunca innerHTML com dados do corpus ou do LLM.
+  const prefixo=document.createElement('b'); prefixo.textContent=(acertou?'✅ Acertou! ':'❌ Não foi dessa vez. '); div.appendChild(prefixo);
+  div.appendChild(document.createTextNode('Foi '));
+  const nomeEl=document.createElement('b'); nomeEl.textContent=nomeCerto; div.appendChild(nomeEl);
+  div.appendChild(document.createTextNode('.'));
+
+  if(modo==='real'&&p.fonte){
+    div.appendChild(document.createElement('br'));
+    div.appendChild(document.createTextNode('📎 '+esc(p.fonte.fonte_tipo||'')+' — '+esc(p.fonte.data_declaracao||'')+' · '));
+    if(_urlSegura(p.fonte.fonte_url)){
+      const a=document.createElement('a');
+      a.href=p.fonte.fonte_url; a.target='_blank'; a.rel='noopener noreferrer';
+      a.textContent=p.fonte.contexto_original || p.fonte.fonte_url;
+      div.appendChild(a);
+    } else {
+      div.appendChild(document.createTextNode(p.fonte.contexto_original || '(link indisponível)'));
+    }
+  } else {
+    div.appendChild(document.createElement('br'));
+    div.appendChild(document.createTextNode('🎭 Proposta fictícia de demonstração — não é uma declaração real.'));
+  }
   box.appendChild(div);
 
   $('#btnProxima').disabled=false;

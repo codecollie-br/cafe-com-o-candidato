@@ -32,6 +32,7 @@ Uso:
 import json
 import os
 import random
+import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -41,6 +42,55 @@ sys.path.insert(0, AQUI)
 import chat_test as ct  # reaproveita persona/corpus/regras/chamada ao LLM
 
 PORTA = int(os.environ.get("PORTA_SERVIDOR_LOCAL", "8787"))
+
+# Origens permitidas pelo CORS. O site roda como arquivo local (origem "null")
+# ou via servidor estático em 127.0.0.1 / localhost. Mantemos a allowlist
+# explícita para evitar que um site malicioso hospedado em outro host abuse
+# deste proxy local para fazer chamadas ao provedor de LLM.
+_ORIGENS_PERMITIDAS = {"null", "http://127.0.0.1", "http://localhost"}
+
+
+def _origem_permitida(origem):
+    """Aceita origins completos (http://127.0.0.1:8080) ou só o scheme+host.
+    Bloqueia qualquer origem não-listada — em particular, domínios externos."""
+    if not origem:
+        return False
+    if origem in _ORIGENS_PERMITIDAS:
+        return True
+    # Compara apenas scheme://host:port — ignora path
+    m = re.match(r"^(https?://[^/:]+(?::\d+)?)$", origem)
+    if not m:
+        return False
+    base = m.group(1)
+    # Reduz para scheme://host (sem porta) pra checar contra allowlist
+    base_sem_porta = re.sub(r":\d+$", "", base)
+    return base in _ORIGENS_PERMITIDAS or base_sem_porta in _ORIGENS_PERMITIDAS
+
+
+def _sanitiza_url_fonte(url):
+    """Garante que fonte_url é http(s) e não javascript:/data:/file:.
+    Devolve None se não for segura — o caller deve omitir a fonte."""
+    if not isinstance(url, str):
+        return None
+    if not re.match(r"^https?://", url, re.IGNORECASE):
+        return None
+    # Bloqueia tentativas com credenciais embutidas ou fragmentos suspeitos
+    if re.search(r"[\s\"'<>]", url):
+        return None
+    return url
+
+
+def _sanitiza_fontes(fontes):
+    """Filtra e devolve só fontes com URL segura. Mantém o formato original."""
+    saida = []
+    for f in fontes or []:
+        url = _sanitiza_url_fonte(f.get("fonte_url"))
+        if not url:
+            continue
+        novo = dict(f)
+        novo["fonte_url"] = url
+        saida.append(novo)
+    return saida
 
 
 def monta_quiz(docs, quantidade=5):
@@ -89,6 +139,9 @@ def monta_quiz(docs, quantidade=5):
             {"politico_id": pid, "nome_politico": por_candidato[pid][0].get("nome_politico", pid)}
             for pid in opcoes_ids
         ]
+        # Sanitiza fonte_url — se for insegura, o quiz ainda é exibido mas
+        # sem o link clicável (o frontend mostra fallback sem href).
+        url_fonte = _sanitiza_url_fonte(d.get("fonte_url"))
         perguntas.append({
             "id": d["id"],
             "texto": d["texto"],
@@ -97,7 +150,7 @@ def monta_quiz(docs, quantidade=5):
             "fonte": {
                 "fonte_tipo": d.get("fonte_tipo"),
                 "data_declaracao": d.get("data_declaracao"),
-                "fonte_url": d.get("fonte_url"),
+                "fonte_url": url_fonte,
                 "contexto_original": d.get("contexto_original"),
             },
         })
@@ -107,7 +160,11 @@ def monta_quiz(docs, quantidade=5):
 
 class Handler(BaseHTTPRequestHandler):
     def _cors(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
+        origem = self.headers.get("Origin", "")
+        if _origem_permitida(origem):
+            self.send_header("Access-Control-Allow-Origin", origem)
+            self.send_header("Vary", "Origin")
+        # Nunca usamos "*" — qualquer site de terceiro poderia abusar do proxy.
         self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
@@ -156,19 +213,31 @@ class Handler(BaseHTTPRequestHandler):
 
             docs = ct.carrega_corpus()
             persona_md = ct.carrega_persona(politico_id)
+            # servidor_local = modo produção: bloqueia personas em rascunho
+            persona_bloqueada = not ct.persona_aprovada(politico_id, persona_md)
+            if persona_bloqueada:
+                persona_md = (
+                    "(persona em rascunho — sem bordões nem trejeitos atribuídos ainda. "
+                    "Responda em tom neutro, estritamente factual, citando as fontes do corpus.)"
+                )
             contexto = ct.recupera_contexto(pergunta, politico_id, docs)
             system_prompt = ct.monta_prompt_sistema(persona_md, contexto)
             resposta = ct.chama_llm(system_prompt, pergunta)
 
+            fontes_seguras = _sanitiza_fontes(contexto)
             self._json(200, {
+                # Resposta vai como TEXTO PURO. O frontend é responsável por
+                # qualquer renderização (e deve tratá-la como não-confiável,
+                # escapando antes de inserir no DOM). Nunca devolvemos HTML.
                 "resposta": resposta,
+                "persona_bloqueada": persona_bloqueada,
                 "fontes": [
                     {
                         "id": d["id"], "fonte_tipo": d["fonte_tipo"],
                         "data_declaracao": d["data_declaracao"],
                         "fonte_url": d["fonte_url"],
                         "contexto_original": d["contexto_original"],
-                    } for d in contexto
+                    } for d in fontes_seguras
                 ],
             })
         except Exception as e:

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>☕ Café com o Candidato — Converse com uma simulação por IA dos presidenciáveis</title>
 <meta name="description" content="Plataforma open source: escolha um presidenciável e converse com uma simulação por IA baseada exclusivamente em declarações públicas, com fontes citadas.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com data: blob:; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:8787 http://localhost:8787;">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -353,14 +354,47 @@ let candidatoAtual=null, pendente=null;
 const $=s=>document.querySelector(s);
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('mostra');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('mostra'),3200)}
 
+/* =================== segurança: escape de HTML =================== */
+/* NUNCA confiar em texto vindo do LLM, do corpus ou da query string — tudo
+   passa por `esc()` antes de virar nó de texto. Para a resposta do bot,
+   usamos `renderMd()`, um subset seguro de markdown (negrito/itálico/quebras)
+   que NÃO interpreta HTML cru e só aceita URLs http(s). */
+const _ESC_MAP={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'};
+const _ESC_RE=/[&<>"'`]/g;
+function esc(s){return String(s==null?'':s).replace(_ESC_RE,c=>_ESC_MAP[c])}
+
+/* Renderiza markdown mínimo com segurança. Aceita apenas:
+   - **negrito** e *itálico*
+   - quebras de linha em <br>
+   - URLs http(s) viram <a target="_blank" rel="noopener noreferrer">
+     Qualquer outro esquema (javascript:, data:, file:) é descartado.
+   Como `esc()` é aplicado primeiro, mesmo HTML malicioso vira texto. */
+function renderMd(texto){
+  const t=esc(texto||'');
+  let html=t
+    .replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>')
+    .replace(/(^|[^*\s])\*([^*\n]+)\*/g,'$1<i>$2</i>')
+    .replace(/(https?:\/\/[^\s<>"']+)/g,u=>{
+      const ok=/^https?:\/\/[^\s<>"']+$/i.test(u);
+      return ok ? `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>` : u;
+    })
+    .replace(/\n/g,'<br>');
+  return html;
+}
+
 /* =================== cards (ordem aleatória) =================== */
 const grid=$('#gridCand');
 [...CANDIDATOS].sort(()=>Math.random()-.5).forEach(c=>{
   const el=document.createElement('div');
   el.className='card-cand glass';
-  el.innerHTML=`<div class="glare"></div><div class="avatar" style="background:${c.cor}">${c.ini}</div>
-    <h3>${c.nome}</h3><div class="partido">${c.partido}</div>
-    <span class="fict">🤖 simulação por IA</span><div class="ir">☕ conversar →</div>`;
+  // Conteúdo controlado (vem de CANDIDATOS, hardcoded) — mesmo assim,
+  // usamos createElement por consistência e para remover o innerHTML de cena.
+  const glare=document.createElement('div'); glare.className='glare'; el.appendChild(glare);
+  const av=document.createElement('div'); av.className='avatar'; av.style.background=c.cor; av.textContent=c.ini; el.appendChild(av);
+  const h3=document.createElement('h3'); h3.textContent=c.nome; el.appendChild(h3);
+  const partido=document.createElement('div'); partido.className='partido'; partido.textContent=c.partido; el.appendChild(partido);
+  const fict=document.createElement('span'); fict.className='fict'; fict.textContent='🤖 simulação por IA'; el.appendChild(fict);
+  const ir=document.createElement('div'); ir.className='ir'; ir.textContent='☕ conversar →'; el.appendChild(ir);
   el.addEventListener('click',()=>{pendente=c;$('#modalNome').textContent=c.nome;$('#modalPre').classList.add('aberto')});
   /* tilt 3D + glare */
   el.addEventListener('mousemove',e=>{
@@ -380,7 +414,7 @@ $('#btnAceitar').onclick=async()=>{
   $('#chatNome').textContent=candidatoAtual.nome;
   $('#chatNomeFaixa').textContent=candidatoAtual.nome;
   const av=$('#chatAvatar');av.textContent=candidatoAtual.ini;av.style.background=candidatoAtual.cor;
-  $('#msgs').innerHTML='';
+  $('#msgs').textContent='';
   $('#chatSec').classList.add('ativo');
   setTimeout(()=>$('#chatSec').scrollIntoView({behavior:'smooth'}),60);
 
@@ -389,10 +423,10 @@ $('#btnAceitar').onclick=async()=>{
   if(backendOk){
     $('#chatPartido').textContent=candidatoAtual.partido;
     toast('☕ Conectado — respostas baseadas no acervo documentado.');
-    addBot(`Opa! ☕ Pega um cafezinho e senta aí. Eu sou uma <b>simulação por IA</b> de ${candidatoAtual.nome} — falo com base no que está documentado no corpus, sempre com fonte no pé da resposta. Sobre o que você quer conversar?`,{modo:'real',semFontes:true});
+    addBot(`Opa! ☕ Pega um cafezinho e senta aí. Eu sou uma **simulação por IA** de ${candidatoAtual.nome} — falo com base no que está documentado no corpus, sempre com fonte no pé da resposta. Sobre o que você quer conversar?`,{modo:'real',semFontes:true});
   }else{
     $('#chatPartido').textContent=candidatoAtual.partido+' · 🤖 simulação de demonstração';
-    addBot(`Opa! ☕ Pega um cafezinho e senta aí. Eu sou uma <b>simulação por IA</b> de ${candidatoAtual.nome} — falo com base no que está documentado publicamente, sempre com fonte no pé da resposta. Sobre o que você quer conversar? <i>(No momento estou em modo de demonstração: as respostas abaixo são exemplos, não declarações documentadas.)</i>`,{modo:'demo',semFontes:true});
+    addBot(`Opa! ☕ Pega um cafezinho e senta aí. Eu sou uma **simulação por IA** de ${candidatoAtual.nome} — falo com base no que está documentado publicamente, sempre com fonte no pé da resposta. Sobre o que você quer conversar? *(No momento estou em modo de demonstração: as respostas abaixo são exemplos, não declarações documentadas.)*`,{modo:'demo',semFontes:true});
   }
 };
 $('#btnVoltar').onclick=()=>{$('#chatSec').classList.remove('ativo');candidatoAtual=null;$('#candidatos').scrollIntoView({behavior:'smooth'})};
@@ -411,10 +445,12 @@ const SESSAO=(()=>{ try{
 
 const ol=$('#listaQ');
 function pintarRanking(lista){
-  ol.innerHTML='';
+  ol.textContent='';
   lista.forEach((p,i)=>{
     const li=document.createElement('li');li.className='q-item';
-    li.innerHTML=`<span class="rank">${i+1}</span><span class="txt">${p.q}</span><span class="qtd">${fmtQtd(p.n)}</span>`;
+    const rank=document.createElement('span'); rank.className='rank'; rank.textContent=String(i+1); li.appendChild(rank);
+    const txt=document.createElement('span'); txt.className='txt'; txt.textContent=p.q; li.appendChild(txt);
+    const qtd=document.createElement('span'); qtd.className='qtd'; qtd.textContent=fmtQtd(p.n); li.appendChild(qtd);
     li.onclick=()=>{
       /* Conta o clique sem bloquear o chat: o visitante não espera o POST. */
       if(p.id&&SESSAO){ fetch(`/publico/perguntas/${p.id}/clique`,{method:'POST',
@@ -450,32 +486,70 @@ async function verificaBackend(){
 
 function addUser(t){const d=document.createElement('div');d.className='msg user';d.textContent=t;$('#msgs').appendChild(d);rolar()}
 
-function addBot(html,{modo='demo',fontes=null,semFontes=false}={}){
+function addBot(textoResposta,{modo='demo',fontes=null,semFontes=false}={}){
+  // textoResposta é texto puro vindo do LLM (ou mensagem fixa controlada).
+  // Nunca usamos innerHTML aqui — toda renderização passa por renderMd() ou
+  // createElement. Isso fecha o vetor XSS mais grave: prompt injection /
+  // corpus malicioso tentando executar script no browser do visitante.
   const d=document.createElement('div');d.className='msg bot';
-  if(semFontes){
-    d.innerHTML=`<span class="chip">🤖 Simulação por IA${modo==='real'?'':' · demo'}</span><div>${html}</div>`;
-    $('#msgs').appendChild(d);rolar();return;
+
+  const chip=document.createElement('span'); chip.className='chip';
+  chip.textContent='🤖 Simulação por IA' + (modo==='real'?'':' · demo');
+  d.appendChild(chip);
+
+  const corpo=document.createElement('div');
+  corpo.innerHTML=renderMd(textoResposta); // seguro: esc() aplicado primeiro
+  d.appendChild(corpo);
+
+  if(!semFontes){
+    const fontesBox=document.createElement('div'); fontesBox.className='fontes';
+    if(modo==='real'){
+      if(fontes&&fontes.length){
+        const titulo=document.createElement('b'); titulo.textContent='📎 Fontes (corpus real):'; fontesBox.appendChild(titulo);
+        fontesBox.appendChild(document.createElement('br'));
+        fontes.forEach((f,i)=>{
+          if(i) fontesBox.appendChild(document.createElement('br'));
+          const idTxt=document.createTextNode(`[${esc(f.id)}] ${esc(f.fonte_tipo||'')} — ${esc(f.data_declaracao||'')} · `);
+          fontesBox.appendChild(idTxt);
+          // URL só vira <a> se for http(s) e não tiver caracteres perigosos
+          const urlOk=typeof f.fonte_url==='string' && /^https?:\/\/[^\s<>"']+$/i.test(f.fonte_url);
+          if(urlOk){
+            const a=document.createElement('a');
+            a.href=f.fonte_url; a.target='_blank'; a.rel='noopener noreferrer';
+            a.textContent=f.contexto_original || f.fonte_url;
+            fontesBox.appendChild(a);
+          } else {
+            // URL inválida: mostra só o contexto (texto puro), sem link
+            fontesBox.appendChild(document.createTextNode(f.contexto_original || '(link indisponível)'));
+          }
+        });
+      } else {
+        fontesBox.textContent='📎 Nenhum documento do corpus bateu com esta pergunta — por isso a resposta acima diz que não há registro público (RAG estrito, sem invenção).';
+      }
+    } else {
+      // demo — links inertes (onclick cancelado)
+      fontesBox.textContent='';
+      const t=document.createElement('b'); t.textContent='📎 Fontes (exemplo de demonstração — backend local não conectado):'; fontesBox.appendChild(t); fontesBox.appendChild(document.createElement('br'));
+      const l1=document.createElement('a'); l1.href='#'; l1.onclick=()=>false; l1.textContent='[1] Plano de governo registrado no TSE — 2026 · ver documento'; fontesBox.appendChild(l1); fontesBox.appendChild(document.createElement('br'));
+      const l2=document.createElement('a'); l2.href='#'; l2.onclick=()=>false; l2.textContent='[2] Sabatina Jornal Exemplo — 02/06/2026 · ver transcrição'; fontesBox.appendChild(l2);
+    }
+    d.appendChild(fontesBox);
+
+    const report=document.createElement('button');
+    report.className='report'; report.type='button';
+    report.textContent='🚩 Reportar esta resposta';
+    report.onclick=()=>toast('� Obrigado! No site final, este reporte vai direto para a ouvidoria.');
+    d.appendChild(report);
   }
-  let fontesHtml;
-  if(modo==='real'){
-    fontesHtml = (fontes&&fontes.length)
-      ? `<div class="fontes">📎 <b>Fontes (corpus real):</b><br>`+fontes.map(f=>
-          `[${f.id}] ${f.fonte_tipo} — ${f.data_declaracao} · <a href="${f.fonte_url}" target="_blank" rel="noopener">${f.contexto_original}</a>`
-        ).join('<br>')+`</div>`
-      : `<div class="fontes">📎 Nenhum documento do corpus bateu com esta pergunta — por isso a resposta acima diz que não há registro público (RAG estrito, sem invenção).</div>`;
-  } else {
-    fontesHtml = `<div class="fontes">📎 <b>Fontes (exemplo de demonstração — backend local não conectado):</b><br>[1] Plano de governo registrado no TSE — 2026 · <a href="#" onclick="return false">ver documento</a><br>[2] Sabatina Jornal Exemplo — 02/06/2026 · <a href="#" onclick="return false">ver transcrição</a></div>`;
-  }
-  d.innerHTML=`<span class="chip">🤖 Simulação por IA${modo==='real'?'':' · demo'}</span><div>${html}</div>`+fontesHtml+
-    `<button class="report" type="button" onclick="toast('🚩 Obrigado! No site final, este reporte vai direto para a ouvidoria.')">🚩 Reportar esta resposta</button>`;
+
   $('#msgs').appendChild(d);rolar();
 }
 function rolar(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 
 const RESPOSTAS=[
- t=>`Olha, essa pergunta sobre <b>"${t}"</b> é boa, viu? ☕ O serviço de respostas não está disponível agora, então esta é uma resposta de demonstração. No site final eu responderia <b>só</b> com o que está documentado — plano de governo, discursos, entrevistas — tudo com link para você conferir.`,
- t=>`Meu amigo, minha amiga… sobre <b>"${t}"</b>, quando o RAG estiver ligado a resposta vem daqui: declarações públicas datadas e citadas, uma por uma. Se não houver registro público, eu vou te dizer na lata: <i>"não há declaração documentada sobre isso"</i>. Combinado?`,
- t=>`Anota aí: <b>"${t}"</b> é exatamente o tipo de pergunta que este projeto quer responder com transparência. A versão final busca nos documentos oficiais e te entrega a posição registrada do candidato — com fonte, data e contexto. Nada de invenção. ☕`
+ t=>`Olha, essa pergunta sobre **"${t}"** é boa, viu? ☕ O serviço de respostas não está disponível agora, então esta é uma resposta de demonstração. No site final eu responderia **só** com o que está documentado — plano de governo, discursos, entrevistas — tudo com link para você conferir.`,
+ t=>`Meu amigo, minha amiga… sobre **"${t}"**, quando o RAG estiver ligado a resposta vem daqui: declarações públicas datadas e citadas, uma por uma. Se não houver registro público, eu vou te dizer na lata: *"não há declaração documentada sobre isso"*. Combinado?`,
+ t=>`Anota aí: **"${t}"** é exatamente o tipo de pergunta que este projeto quer responder com transparência. A versão final busca nos documentos oficiais e te entrega a posição registrada do candidato — com fonte, data e contexto. Nada de invenção. ☕`
 ];
 let vez=0;
 
@@ -503,6 +577,9 @@ async function enviar(){
     try{
       const data=await chamaBackendReal(t);
       dig.remove();
+      if(data.persona_bloqueada){
+        toast('⚠️ Persona deste candidato ainda em rascunho — respostas estão em tom neutro, sem bordões.');
+      }
       addBot(data.resposta,{modo:'real',fontes:data.fontes});
     }catch(e){
       dig.remove();
