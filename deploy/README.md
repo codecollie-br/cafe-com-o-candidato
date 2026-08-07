@@ -11,6 +11,32 @@ fonte versionada.
 | `Dockerfile.api` | Imagem da ponte `/api`, que liga o chat do site ao OmniRoute |
 | `serve_prod.py` | Entrypoint da ponte: bind de container, regras extras de prompt e RAG vetorial |
 | `fotos.js` | Troca o avatar de iniciais pela foto do candidato, quando ela existe |
+| `checar-ancoras.py` | Confere, antes do build, se `publico/index.html` ainda tem as linhas que os `sed` procuram |
+
+## Antes de mexer em `publico/index.html`
+
+```bash
+python deploy/checar-ancoras.py
+```
+
+O `Dockerfile` aplica quatro `sed` no `index.html` e verifica cada um com um
+`grep -q`. É comparação **literal**: até um espaço a mais em
+`el.className = 'card-cand glass'` faz a âncora sumir. Quando isso acontece o
+build falha e nenhuma imagem é gerada — que é o comportamento desejado, mas é
+tarde para descobrir.
+
+Este script antecipa a falha e sai com código 1, então serve em CI ou num hook
+de pre-push. As quatro âncoras:
+
+| Âncora | Se sumir |
+|---|---|
+| `const BACKEND_URL='http://127.0.0.1:8787';` | o chat aponta para a máquina do visitante |
+| `el.className='card-cand glass';` | nenhum card recebe foto |
+| linha do `#chatAvatar` com `av.textContent=candidatoAtual.ini` | o chat fica só com iniciais |
+| `</body>` | o `fotos.js` nunca carrega |
+
+Se você precisa mesmo mudar uma dessas linhas, ajuste o `sed` e o `grep`
+correspondentes no `Dockerfile` **no mesmo PR**.
 
 ## Contexto de build
 
