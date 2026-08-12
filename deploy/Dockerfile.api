@@ -1,0 +1,23 @@
+# Ponte /api do Café com o Candidato — liga o site ao OmniRoute.
+# Reaproveita desenvolvimento/backend/{chat_test,servidor_local}.py do repo, que
+# não têm nenhuma dependência externa (só stdlib: urllib). Por isso, sem pip.
+#
+# A árvore precisa preservar o layout do repo: chat_test.py resolve corpus e
+# personas por caminho relativo ao próprio arquivo
+# (../dados/exemplos_documentos.jsonl e ../../candidatos).
+FROM python:3.12-slim
+
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1
+
+COPY repo/desenvolvimento/backend/ /app/desenvolvimento/backend/
+COPY repo/desenvolvimento/dados/   /app/desenvolvimento/dados/
+COPY repo/candidatos/              /app/candidatos/
+COPY serve_prod.py                 /app/serve_prod.py
+
+EXPOSE 8787
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8787/health', timeout=3)" || exit 1
+
+CMD ["python", "/app/serve_prod.py"]
