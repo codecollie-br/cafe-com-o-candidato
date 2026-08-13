@@ -352,6 +352,15 @@ let candidatoAtual=null, pendente=null;
 /* =================== helpers =================== */
 const $=s=>document.querySelector(s);
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('mostra');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('mostra'),3200)}
+/* Escapa HTML. A resposta do bot vem de um LLM e é influenciada pela pergunta
+   do visitante; nunca pode entrar como HTML sem passar por aqui, senão uma
+   pergunta que induza o modelo a devolver <img onerror=…> executa script na
+   origem do site. As fontes vêm do corpus, também tratadas como não confiáveis. */
+function escHtml(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+/* Texto do modelo -> HTML seguro: escapa tudo e transforma quebra de linha em <br>. */
+function textoSeguro(t){return escHtml(t).replace(/\n/g,'<br>')}
+/* Só http(s) vira link; qualquer outro esquema (javascript:, data:) vira '#'. */
+function urlSegura(u){try{const x=new URL(u,location.href);return(x.protocol==='http:'||x.protocol==='https:')?x.href:'#'}catch{return'#'}}
 
 /* =================== cards (ordem aleatória) =================== */
 const grid=$('#gridCand');
@@ -460,7 +469,7 @@ function addBot(html,{modo='demo',fontes=null,semFontes=false}={}){
   if(modo==='real'){
     fontesHtml = (fontes&&fontes.length)
       ? `<div class="fontes">📎 <b>Fontes (corpus real):</b><br>`+fontes.map(f=>
-          `[${f.id}] ${f.fonte_tipo} — ${f.data_declaracao} · <a href="${f.fonte_url}" target="_blank" rel="noopener">${f.contexto_original}</a>`
+          `[${escHtml(f.id)}] ${escHtml(f.fonte_tipo)} — ${escHtml(f.data_declaracao)} · <a href="${escHtml(urlSegura(f.fonte_url))}" target="_blank" rel="noopener">${escHtml(f.contexto_original)}</a>`
         ).join('<br>')+`</div>`
       : `<div class="fontes">📎 Nenhum documento do corpus bateu com esta pergunta — por isso a resposta acima diz que não há registro público (RAG estrito, sem invenção).</div>`;
   } else {
@@ -503,7 +512,9 @@ async function enviar(){
     try{
       const data=await chamaBackendReal(t);
       dig.remove();
-      addBot(data.resposta,{modo:'real',fontes:data.fontes});
+      // data.resposta é saída de LLM (não confiável) — entra escapada, nunca
+      // como HTML cru. addBot injeta o argumento via innerHTML.
+      addBot(textoSeguro(data.resposta),{modo:'real',fontes:data.fontes});
     }catch(e){
       dig.remove();
       backendOk=false;
