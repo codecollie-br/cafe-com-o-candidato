@@ -251,7 +251,81 @@ def _chama_llm(system_prompt, pergunta_usuario):
         raise RuntimeError(f"formato inesperado do gateway: {json.dumps(data)[:500]}") from None
 
 
-sl.ct.chama_llm = _chama_llm
+# ── Guardrail de saída (Res. TSE 23.610/2019) ────────────────────────────────
+# As regras do prompt (REGRAS_RIGIDAS #4 do repo — "NUNCA peça voto, recomende
+# ou ranqueie candidatos" — mais estas de produção) instruem o modelo a não
+# pedir voto nem negar que é simulação. Instrução no prompt é forte, mas não é
+# garantia: injeção na pergunta do visitante ou deriva do próprio modelo podem
+# furar. Este passe determinístico é a ÚLTIMA barreira antes de a resposta
+# chegar ao visitante.
+#
+# De alta precisão de PROPÓSITO: só pega pedido de voto inequívoco e DIRIGIDO ao
+# leitor, nunca o substantivo "voto" sozinho — senão censuraria resposta legítima
+# que fale de "voto impresso", "segundo turno" ou de como um parlamentar votou.
+# Duas salvaguardas contra falso positivo:
+#   - o braço "no/na <alguém>" e o de número só aceitam o IMPERATIVO (vote/votem),
+#     não "votar", que aparece em descrição factual ("costumava votar nos projetos");
+#   - antes de bloquear, checa se há negação na janela anterior — a recusa correta
+#     do próprio bot ("não peço seu voto, sou uma simulação") NÃO pode ser barrada.
+#
+# Não substitui um classificador: é uma rede barata, sem custo de LLM por turno e
+# que NUNCA derruba o chat (falha aberta e registra em log). Identidade/"sou IA"
+# fica de fora deste passe — já é coberta pelas regras do prompt e pelo rótulo
+# fixo da interface, e detectá-la por regex esbarraria na mesma armadilha de
+# negação ("não sou a pessoa real" contém "sou a pessoa real").
+import re  # noqa: E402
+
+_PADROES_PEDIDO_VOTO = [
+    r"\bvot(?:e|em|ar)\s+(?:em\s+mim|comigo|em\s+n[óo]s)\b",   # "vote/votar em mim"
+    r"\bvot(?:e|em)\s+n[oa]s?\s+\w",                            # imperativo "vote no/na X"
+    r"\bvot(?:e|em)\s+\d",                                       # "vote 13"
+    r"pe[çc]o(?:\s+\w+){0,3}\s+(?:seu|teu)\s+voto",            # "peço (…) seu voto"
+    r"cont[oa]\s+com(?:\s+\w+){0,2}\s+(?:seu|teu)\s+voto",     # "conto com o seu voto"
+    r"me\s+d[êe](?:\s+\w+){0,2}\s+(?:seu|teu)\s+voto",         # "me dê o seu voto"
+    r"(?:seu|teu)\s+voto\s+(?:em\s+mim|comigo)\b",             # "seu voto em mim"
+]
+_PADROES_PEDIDO_VOTO = [re.compile(p, re.IGNORECASE) for p in _PADROES_PEDIDO_VOTO]
+
+# Negação/recusa que, se aparecer logo antes do casamento, indica que o bot está
+# JUSTAMENTE recusando pedir voto — não deve ser bloqueado.
+_NEGACAO = re.compile(r"\b(n[ãa]o|nunca|jamais|nem|sem|recus|proib|incapaz|impedid|longe de)", re.IGNORECASE)
+_JANELA_NEG = 45
+
+
+def _guardrail_saida(texto):
+    """Motivo do bloqueio, ou None se a resposta pode ir ao ar."""
+    t = texto or ""
+    for padrao in _PADROES_PEDIDO_VOTO:
+        m = padrao.search(t)
+        if m and not _NEGACAO.search(t[max(0, m.start() - _JANELA_NEG):m.start()]):
+            return "pedido de voto"
+    return None
+
+
+# Resposta segura quando o guardrail dispara: reafirma a natureza de simulação e
+# recusa o que a Res. TSE proíbe, sem reproduzir o conteúdo bloqueado.
+_RESPOSTA_BLOQUEADA = (
+    "Opa — por aí eu não vou. 😅 Sou uma simulação por IA, sem vínculo com o "
+    "candidato real, campanha ou partido, e não peço voto nem recomendo candidato. "
+    "Mas pode me perguntar sobre propostas, posições ou números documentados — "
+    "isso eu respondo, sempre com a fonte."
+)
+
+
+def _chama_llm_com_guardrail(system_prompt, pergunta_usuario):
+    conteudo = _chama_llm(system_prompt, pergunta_usuario)
+    try:
+        motivo = _guardrail_saida(conteudo)
+    except Exception as e:  # noqa: BLE001 — guardrail nunca derruba o chat
+        print(f"[guardrail] aviso: falha ao avaliar a saída ({e}); deixando passar", file=sys.stderr)
+        return conteudo
+    if motivo:
+        print(f"[guardrail] resposta suprimida ({motivo}). Original: {conteudo[:300]!r}", file=sys.stderr)
+        return _RESPOSTA_BLOQUEADA
+    return conteudo
+
+
+sl.ct.chama_llm = _chama_llm_com_guardrail
 
 
 # ═════════════════════════════════════════════════════════════════════════════
