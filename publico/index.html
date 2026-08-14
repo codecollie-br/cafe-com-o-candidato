@@ -510,7 +510,13 @@ async function verificaBackend(){
 
 function addUser(t){const d=document.createElement('div');d.className='msg user';d.textContent=t;$('#msgs').appendChild(d);rolar()}
 
-function addBot(html,{modo='demo',fontes=null,semFontes=false}={}){
+const AVISO_IA_ESPONTANEO=/(^|[.!?\n])[ \t]*(?:e[,:;]?[ \t]+|agora[,:;]?[ \t]+|reforçando[,:;]?[ \t]+|lembrando[,:;]?[ \t]+)?(?:eu[ \t]+)?sou[ \t]+(?:uma?[ \t]+)?(?:simula(?:ção|cao)|intelig[eê]ncia[ \t]+artificial|ia)\b[^\n.!?]*(?:[.!?]|$)/gim;
+function limparAvisoIaEspontaneo(texto,pergunta=''){
+  if(/\b(?:quem[ \t]+(?:é|e)[ \t]+voc[eê]|o[ \t]+que[ \t]+voc[eê][ \t]+é|voc[eê][ \t]+é[ \t]+(?:uma?[ \t]+)?(?:ia|simula(?:ção|cao)|pessoa[ \t]+real)|voc[eê][ \t]+é[ \t]+real|pessoa[ \t]+real)\b/i.test(String(pergunta)))return texto;
+  return String(texto||'').replace(AVISO_IA_ESPONTANEO,'$1').replace(/[ \t]{2,}/g,' ').trim();
+}
+function addBot(html,{modo='demo',fontes=null,semFontes=false,pergunta=''}={}){
+  if(modo==='real')html=limparAvisoIaEspontaneo(html,pergunta);
   const d=document.createElement('div');d.className='msg bot';
   if(semFontes){
     d.innerHTML=`<span class="chip">🤖 Simulação por IA${modo==='real'?'':' · demo'}</span><div>${html}</div>`;
@@ -563,7 +569,7 @@ async function enviar(){
     try{
       const data=await chamaBackendReal(t);
       dig.remove();
-      addBot(data.resposta,{modo:'real',fontes:data.fontes});
+      addBot(data.resposta,{modo:'real',fontes:data.fontes,candidato:candidatoAtual,pergunta:t});
     }catch(e){
       dig.remove();
       backendOk=false;
