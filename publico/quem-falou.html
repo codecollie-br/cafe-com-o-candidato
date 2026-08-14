@@ -125,6 +125,41 @@ footer b{color:var(--txt)}
 #toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(80px);z-index:100;
   padding:14px 22px;border-radius:14px;font-size:.9rem;background:rgba(0,17,43,.95);border:1px solid var(--stroke-2);transition:transform .4s cubic-bezier(.2,.9,.3,1.2);max-width:90vw}
 #toast.mostra{transform:translateX(-50%) translateY(0)}
+/* =================== experiência mobile =================== */
+@media(max-width:720px){
+  header{top:8px;margin-top:8px;padding:0 10px}
+  .nav{padding:10px 12px;gap:8px;flex-wrap:wrap}
+  .logo{font-size:.94rem;white-space:nowrap;min-width:0}
+  .nav nav{order:3;flex:0 0 100%;margin-left:0;overflow-x:auto;justify-content:flex-start;scrollbar-width:thin;padding-bottom:2px}
+  .nav a.link,.nav .btn-cafe{flex:0 0 auto;white-space:nowrap;font-size:.78rem;padding:8px 10px}
+  .btn-cafe .tip{display:none}
+  .ribbon{padding:0 10px;margin-top:8px}
+  .ribbon .inner{align-items:flex-start;font-size:.76rem;line-height:1.45;padding:9px 11px}
+  .section{padding:28px 12px 64px}
+  .hero{padding-top:38px}
+  .hero h1{font-size:clamp(1.9rem,10vw,2.7rem)}
+  .hero p.sub{font-size:.96rem}
+  .placar{gap:16px;font-size:.82rem}
+  .game-card{padding:18px 14px}
+  .citacao{padding:7px 3px 7px 29px;font-size:1rem;line-height:1.55;overflow-wrap:anywhere}
+  .citacao .aspas{left:-3px;top:-10px;font-size:2.7rem}
+  .opcoes{gap:10px;margin-top:22px}
+  .opcao{padding:13px 12px;font-size:.88rem;overflow-wrap:anywhere}
+  .acoes-jogo{margin-top:18px}
+  .acoes-jogo .btn{width:100%;justify-content:center}
+  .resultado{padding:14px;font-size:.86rem;overflow-wrap:anywhere}
+  .fim{padding:30px 16px}
+  .fim .acoes .btn{width:100%;justify-content:center}
+  footer{padding:34px 14px;font-size:.78rem}
+}
+@media (pointer:coarse), (prefers-reduced-motion:reduce){
+  #cursorGlow{display:none}
+  .blob{animation:none;filter:blur(45px);opacity:.25}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
 </style>
 </head>
 <body>
@@ -252,7 +287,7 @@ const PERGUNTAS_DEMO=[
 ];
 
 /* =================== estado do jogo =================== */
-const BACKEND_URL='http://127.0.0.1:8787';
+const BACKEND_URL='/api';
 let perguntas=[], modo='demo', indiceAtual=0, acertos=0, respondida=false;
 
 function embaralha(arr){return arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1])}

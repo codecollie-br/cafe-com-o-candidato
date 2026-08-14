@@ -181,6 +181,66 @@ footer b{color:var(--txt)}
 #toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(80px);z-index:100;
   padding:14px 22px;border-radius:14px;font-size:.9rem;background:rgba(0,17,43,.95);border:1px solid var(--stroke-2);transition:transform .4s cubic-bezier(.2,.9,.3,1.2);max-width:90vw}
 #toast.mostra{transform:translateX(-50%) translateY(0)}
+
+/* =================== experiência mobile =================== */
+@media(max-width:720px){
+  header{top:8px;margin-top:8px;padding:0 10px}
+  .nav{padding:10px 12px;gap:8px;flex-wrap:wrap}
+  .logo{font-size:.96rem;white-space:nowrap;min-width:0}
+  .nav nav{order:3;flex:0 0 100%;margin-left:0;overflow-x:auto;justify-content:flex-start;scrollbar-width:thin;padding-bottom:2px}
+  .nav a.link,.nav .btn-cafe{flex:0 0 auto;white-space:nowrap;font-size:.78rem;padding:8px 10px}
+  .btn-cafe .tip{display:none}
+  .ribbon{padding:0 10px;margin-top:8px}
+  .ribbon .inner{align-items:flex-start;font-size:.76rem;line-height:1.45;padding:9px 11px}
+  .section{padding:64px 12px;scroll-margin-top:112px}
+  .hero{padding-top:42px}
+  .hero h1{font-size:clamp(1.95rem,10vw,2.7rem)}
+  .hero p.sub{font-size:.98rem}
+  .hero .cta-row{gap:10px;margin-top:24px}
+  .hero .cta-row .btn{width:100%;justify-content:center}
+  .hero .badges{gap:7px;margin-top:26px;font-size:.75rem}
+  .hero .badge{padding:7px 10px}
+  .sec-title{font-size:1.65rem}
+  .sec-sub{font-size:.92rem}
+  .grid-cand{grid-template-columns:1fr;gap:14px;margin-top:28px}
+  .card-cand{padding:21px 16px}
+  .chat-wrap{gap:12px}
+  .chat-box{min-height:0;height:calc(100vh - 124px);height:calc(100dvh - 124px);max-height:none}
+  .chat-head{padding:12px;gap:9px}
+  .chat-head .who{min-width:0}
+  .chat-head .who h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chat-head .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+  .chat-head .voltar{padding:8px 9px;font-size:.74rem;white-space:nowrap}
+  .msgs{padding:12px;gap:12px}
+  .msg{max-width:95%;padding:12px 13px;font-size:.9rem;overflow-wrap:anywhere;word-break:break-word}
+  .msg .fontes{font-size:.74rem;overflow-wrap:anywhere}
+  .chat-input{gap:7px;padding:10px}
+  .chat-input input{min-width:0;padding:12px 11px;font-size:.9rem}
+  .chat-input button{padding:0 14px;font-size:.88rem}
+  .painel-q{position:static;max-height:none;padding:16px}
+  .grid-3{grid-template-columns:1fr;gap:14px;margin-top:28px}
+  .feature{padding:21px}
+  .ouv-form{margin-top:28px;padding:19px 15px}
+  .ouv-form input,.ouv-form select,.ouv-form textarea{font-size:.9rem}
+  .modal{max-height:calc(100dvh - 28px);overflow-y:auto;padding:24px 17px}
+  footer{padding:34px 14px;font-size:.78rem}
+}
+
+@media(max-width:380px){
+  .logo{font-size:.88rem}
+  .chat-head .avatar{width:40px;height:40px;font-size:.9rem}
+  .chat-head .voltar{font-size:.68rem;padding:7px 7px}
+  .chat-input button{padding:0 11px}
+}
+
+@media (pointer:coarse), (prefers-reduced-motion:reduce){
+  #cursorGlow{display:none}
+  .blob{animation:none;filter:blur(45px);opacity:.25}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
 </style>
 </head>
 <body>
