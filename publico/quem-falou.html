@@ -93,7 +93,8 @@ header{position:sticky;top:14px;z-index:50;max-width:1200px;margin:14px auto 0;p
   cursor:pointer;transition:transform .2s,background .25s,border-color .25s;text-align:left;font:inherit;color:var(--txt);font-weight:600;font-size:.96rem}
 .opcao:hover:not(:disabled){background:var(--glass-2);transform:translateY(-2px);border-color:var(--stroke-2)}
 .opcao:disabled{cursor:default}
-.opcao .av{flex-shrink:0;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Sora';font-weight:800;font-size:.78rem;color:#00220f;background:linear-gradient(135deg,#00c26e,#3d6bff)}
+.opcao .av{position:relative;flex-shrink:0;width:44px;height:44px;overflow:hidden;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Manrope';font-weight:800;font-size:.72rem;color:#00220f;background:linear-gradient(135deg,#00c26e,#3d6bff);box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+.opcao .av img{position:absolute;inset:-6%;width:112%;height:112%;display:block;object-fit:cover;object-position:center 40%}
 .opcao.certa{background:rgba(46,232,138,.16);border-color:var(--verde-ok)}
 .opcao.certa .av{background:linear-gradient(135deg,var(--verde-ok),#7CFFC4)}
 .opcao.errada{background:rgba(255,107,107,.14);border-color:var(--vermelho-erro)}
@@ -375,6 +376,11 @@ function renderPergunta(){
     btn.dataset.politicoId=o.politico_id;
     const av=document.createElement('span'),nome=document.createElement('span');
     av.className='av';av.textContent=iniciais(o.nome_politico);nome.textContent=o.nome_politico;
+    const foto=document.createElement('img');
+    foto.alt='';foto.loading='lazy';foto.decoding='async';
+    foto.src=`/midia/candidato/${encodeURIComponent(o.politico_id)}/256.webp`;
+    foto.addEventListener('error',()=>foto.remove(),{once:true});
+    av.appendChild(foto);
     btn.append(av,nome);
     btn.onclick=()=>responde(o.politico_id,btn);
     box.appendChild(btn);
