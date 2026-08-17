@@ -7,6 +7,7 @@ FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY repo/publico/index.html      /usr/share/nginx/html/index.html
 COPY repo/publico/quem-falou.html /usr/share/nginx/html/quem-falou.html
+COPY repo/publico/assets/         /usr/share/nginx/html/assets/
 
 # O protótipo aponta o chat pra http://127.0.0.1:8787 — o servidor de teste que
 # o dev roda na própria máquina. Em produção a ponte vive em /api (mesma origem,

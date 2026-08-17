@@ -48,9 +48,12 @@
       if (!tem) return;
       el.textContent = "";
       el.style.backgroundImage = 'url("' + url(slug, lado) + '")';
-      el.style.backgroundSize = "cover";
-      el.style.backgroundPosition = "center";
+      // Um pequeno overscan elimina a borda vazia que aparecia quando a foto
+      // cadastrada já vinha com respiro nas extremidades do arquivo quadrado.
+      el.style.backgroundSize = "112% auto";
+      el.style.backgroundPosition = "center 40%";
       el.style.backgroundRepeat = "no-repeat";
+      el.classList.add("tem-foto");
       el.setAttribute("data-com-foto", "1");
     });
   }
