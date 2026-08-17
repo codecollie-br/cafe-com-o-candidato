@@ -8,6 +8,14 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY repo/publico/index.html      /usr/share/nginx/html/index.html
 COPY repo/publico/quem-falou.html /usr/share/nginx/html/quem-falou.html
 COPY repo/publico/assets/         /usr/share/nginx/html/assets/
+COPY repo/publico/favicon.ico \
+     repo/publico/favicon-16x16.png \
+     repo/publico/favicon-32x32.png \
+     repo/publico/apple-touch-icon.png \
+     repo/publico/android-chrome-192x192.png \
+     repo/publico/android-chrome-512x512.png \
+     repo/publico/site.webmanifest \
+     /usr/share/nginx/html/
 
 # O protótipo aponta o chat pra http://127.0.0.1:8787 — o servidor de teste que
 # o dev roda na própria máquina. Em produção a ponte vive em /api (mesma origem,
