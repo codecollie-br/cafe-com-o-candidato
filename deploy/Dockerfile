@@ -50,9 +50,9 @@ RUN sed -i \
       /usr/share/nginx/html/index.html \
  && grep -q "window.aplicarFotoCandidato(av,candidatoAtual.id,256)" /usr/share/nginx/html/index.html \
  && sed -i \
-      "s|</body>|<script src=\"/fotos.js\" defer></script>\n</body>|" \
+      "s|</body>|<script src=\"/fotos.js?v=20260817\" defer></script>\n</body>|" \
       /usr/share/nginx/html/index.html \
- && grep -q '<script src="/fotos.js" defer></script>' /usr/share/nginx/html/index.html
+ && grep -q '<script src="/fotos.js?v=20260817" defer></script>' /usr/share/nginx/html/index.html
 
 EXPOSE 80
 
